@@ -94,6 +94,21 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		session.slot.force(game_data.slot_table.symbols[index], 2 if key.shift_pressed else 3)
 
 
+## 개발용: 폰에는 숫자 키가 없어 화면을 눌러 확인한다. 캐릭터는 그 캐릭터의 스킬, 위쪽 스테이지 표시는 보스전.
+func _unhandled_input(event: InputEvent) -> void:
+	var press := event as InputEventMouseButton
+	if not OS.is_debug_build() or press == null or not press.pressed or press.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if absf(press.position.x - get_viewport_rect().size.x / 2.0) < 220.0 and press.position.y < 110.0:
+		session.battle.skip_to_boss()
+		return
+	for hero: Combatant in session.battle.party:
+		var offset: Vector2 = press.position - _views[hero].body_position()
+		if absf(offset.x) < 100.0 and absf(offset.y) < hero.data.height * 0.6:
+			session.slot.force(game_data.slot_table.find((hero.data as CharacterData).symbol_id), 3)
+			return
+
+
 func _layout() -> void:
 	var view_size: Vector2 = get_viewport_rect().size
 	# 화면이 흔들려도 가장자리가 비지 않게 배경을 조금 크게 깐다.

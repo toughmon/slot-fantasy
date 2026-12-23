@@ -175,7 +175,9 @@ class Rig:
         info["pages"] = page + 1
         for n in range(page + 1):
             here = [q[1:] for q in placed if q[0] == n]
-            sheet = np.zeros((max(q[1] + q[2].shape[0] for q in here), max(q[0] + q[2].shape[1] for q in here), 4), np.float32)
+            # 폰에서 압축해 쓰려면 가로세로가 4의 배수여야 한다.
+            up = lambda n: (n + 3) // 4 * 4
+            sheet = np.zeros((up(max(q[1] + q[2].shape[0] for q in here)), up(max(q[0] + q[2].shape[1] for q in here)), 4), np.float32)
             for px, py, f in here:
                 sheet[py:py + f.shape[0], px:px + f.shape[1]] = f
             alpha = np.maximum(sheet[..., 3:], 1e-4)
