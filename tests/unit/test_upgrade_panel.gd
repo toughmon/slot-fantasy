@@ -44,6 +44,28 @@ func test_button_opens_and_closes_the_panel() -> void:
 	assert_false(panel.visible)
 
 
+func test_panel_does_not_cover_the_front_monster() -> void:
+	main.set_process(false)
+	var step := func(seconds: float) -> void:
+		for i: int in roundi(seconds * 60.0):
+			main._process(1.0 / 60.0)
+	var hidden := func() -> bool:
+		var front: Combatant = battle.monsters[0]
+		return front.x - (front.data as MonsterData).front + BattleState.FRONT_ROOM > panel.left_edge() + 1.0
+	# 맨 앞 몬스터가 쓰러져 다음 몬스터가 다가오는 순간과 겹치지 않게 한다.
+	for hero: Combatant in battle.party:
+		hero.attack = 0.0
+		hero.skill_attack = 0.0
+	step.call(2.5)
+	assert_false(battle.is_scrolling(), "맞붙었다")
+	assert_false(hidden.call(), "창이 닫혀 있으면 가리지 않는다")
+	panel.open()
+	assert_true(hidden.call(), "싸우는 도중에 열면 처음에는 가린다")
+	step.call(2.0)
+	assert_false(hidden.call(), "창 왼쪽으로 옮겨 싸운다")
+	assert_gte(battle.party[0].x, (battle.party[0].data as CharacterData).position_x)
+
+
 func test_mark_shows_only_when_something_is_affordable() -> void:
 	var mark: TextureRect = main.get_node("Hud/%UpgradeMark")
 	_give(0, 0)

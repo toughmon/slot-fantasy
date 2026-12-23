@@ -8,13 +8,13 @@
 script = ExtResource("9_skill")
 display_name = "내려치기"
 target = 3
-power = 3.3
+power = 2.2
 impact_delay = 0.0
 
 [resource]
 script = ExtResource("1_h3mja")
-hp_scale = 15.0
-attack_scale = 2.5
+hp_scale = 10.0
+attack_scale = 1.8
 coin_scale = 20.0
 defense_scale = 0.4
 skill_defense_scale = 3.0
@@ -32,5 +32,5 @@ foot = Vector2(366, 474)
 frame_height = 312.0
 attack_windup = 0.43333333333333335
 attack_time = 1.1333333333333333
-color = Color(0.588235, 0.137255, 0.101961, 1)
+color = Color(0.77, 0.69, 0.42, 1)
 height = 450.0

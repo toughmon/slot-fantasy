@@ -103,6 +103,11 @@ func _refresh_upgrades() -> void:
 	_upgrade_panel.refresh()
 
 
+## 강화 창에 가리지 않은 화면의 오른쪽 끝
+func open_width() -> float:
+	return _upgrade_panel.left_edge()
+
+
 func coin_position() -> Vector2:
 	return _coin_icon.get_global_rect().get_center()
 

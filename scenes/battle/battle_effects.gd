@@ -16,15 +16,18 @@ const HITS: Dictionary[StringName, Array] = {
 const HIT_COLUMNS: int = 4
 const HIT_ROWS: int = 3
 const HIT_TIME: float = 0.36
+## 발톱 자국 사이의 간격(px)
+const CLAW_GAP := Vector2(34, 48)
 ## 화살이 그리는 포물선의 높이(px). 마법은 일직선으로 날아간다.
 const ARROW_LIFT: float = 115.0
 const TAIL_LENGTH: float = 760.0
-## 마법은 몸 가운데보다 이만큼 위를 겨눈다. 앞에 선 검사의 얼굴을 비켜 간다.
-const MAGIC_AIM: float = 34.0
 
 @export var arrow_texture: Texture2D
 @export var fireball_texture: Texture2D
 @export var tail_texture: Texture2D
+
+## 투사체를 그리는 층. 앞에 선 동료의 뒤로 지나가게 유닛 사이에 둘 수 있다.
+@onready var shots: Node2D = self
 
 var _glow := GradientTexture2D.new()
 var _tints: Dictionary[Color, ShaderMaterial] = {}
@@ -45,20 +48,19 @@ func _ready() -> void:
 ## target을 주면 날아가는 동안 표적이 움직여도 따라가 맞는다.
 func projectile(texture: Texture2D, from: Vector2, to: Vector2, time: float, size: float = 0.5, target: UnitView = null) -> void:
 	var magic: bool = texture != arrow_texture
-	var sprite: Sprite2D = _sprite(texture, from, size)
+	var sprite: Sprite2D = _sprite(texture, from, size, shots)
 	if texture == arrow_texture:
 		# 화살촉이 몸에 닿는 순간 맞게 한다.
 		sprite.offset.x = -texture.get_width() * 0.45
 	var goal: Array[Vector2] = [to]
 	var shift: Vector2 = Vector2.ZERO if target == null else to - target.body_position()
 	var tracked: WeakRef = weakref(target)
-	# 화살은 앞에 선 동료의 머리 위로 넘긴다.
 	var lift: float = 0.0 if magic else ARROW_LIFT
 	var move := func(t: float) -> void:
 		var view := tracked.get_ref() as UnitView
 		if view != null and view.unit != null:
 			goal[0] = view.body_position() + shift
-		sprite.position = from.lerp(goal[0], t) - Vector2(0, lift * 4.0 * t * (1.0 - t))
+		sprite.global_position = from.lerp(goal[0], t) - Vector2(0, lift * 4.0 * t * (1.0 - t))
 		sprite.rotation = (goal[0] - from - Vector2(0, lift * 4.0 * (1.0 - 2.0 * t))).angle()
 	move.call(0.0)
 	if magic:
@@ -74,15 +76,15 @@ func projectile(texture: Texture2D, from: Vector2, to: Vector2, time: float, siz
 
 ## 마법이 지나온 길에 남는 빛줄기. 구슬 뒤를 따라 길어졌다가 맞는 순간 스러진다.
 func _trail(orb: Sprite2D, from: Vector2, size: float, time: float) -> void:
-	var tail: Sprite2D = _sprite(tail_texture, from, size)
-	move_child(tail, orb.get_index())
+	var tail: Sprite2D = _sprite(tail_texture, from, size, shots)
+	shots.move_child(tail, orb.get_index())
 	tail.offset.x = -tail_texture.get_width() / 2.0
 	var additive := CanvasItemMaterial.new()
 	additive.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	tail.material = additive
 	var follow := func(_t: float) -> void:
-		var way: Vector2 = orb.position - from
-		tail.position = orb.position
+		var way: Vector2 = orb.global_position - from
+		tail.global_position = orb.global_position
 		tail.rotation = way.angle()
 		tail.scale = Vector2(minf(way.length(), TAIL_LENGTH * size) / tail_texture.get_width(), size * 1.5)
 	var tween: Tween = create_tween()
@@ -93,22 +95,34 @@ func _trail(orb: Sprite2D, from: Vector2, size: float, time: float) -> void:
 
 
 ## 무기가 몸에 맞은 자국과 튀는 파편. kind는 HITS의 이름.
-func hit(kind: StringName, at: Vector2, color: Color, size: float) -> void:
+## 그림은 왼쪽에서 때리는 방향이라, 몬스터가 때릴 때는 leftward로 뒤집는다.
+func hit(kind: StringName, at: Vector2, color: Color, size: float, leftward: bool = false) -> void:
+	burst(at, 150.0 * size, color.darkened(0.5))
+	var angle: float = randf_range(-0.22, 0.22)
+	if kind == &"arcane":
+		angle = randf() * TAU
+	_mark(kind, at, color, size * randf_range(0.92, 1.1), angle, leftward)
+
+
+## 늑대가 할퀸 발톱 자국 세 줄. 오른쪽 위에서 왼쪽 아래로 긋는다.
+func claw(at: Vector2, color: Color, size: float) -> void:
+	burst(at, 190.0 * size, color.darkened(0.5))
+	var angle: float = randf_range(-0.2, 0.2)
+	for i: int in [-1, 0, 1]:
+		_mark(&"cut", at + CLAW_GAP.rotated(angle) * i * size, color, size * (1.0 if i == 0 else 0.78), angle, true)
+
+
+func _mark(kind: StringName, at: Vector2, color: Color, size: float, angle: float, leftward: bool) -> void:
 	var sheets: Array = HITS[kind][0]
 	var texture: Texture2D = sheets[randi() % sheets.size()]
-	burst(at, 150.0 * size, color.darkened(0.5))
-	var sprite: Sprite2D = _sprite(texture, at, size * randf_range(0.92, 1.1))
+	var sprite: Sprite2D = _sprite(texture, at, size)
+	if leftward:
+		sprite.scale.x = -size
 	sprite.hframes = HIT_COLUMNS
 	sprite.vframes = HIT_ROWS
 	sprite.offset = texture.get_size() / Vector2(HIT_COLUMNS, HIT_ROWS) / 2.0 - HITS[kind][1]
 	sprite.material = _tint(color)
-	match kind:
-		&"arcane":
-			sprite.rotation = randf() * TAU
-		&"crush":
-			sprite.rotation = randf_range(-0.2, 0.2)
-		_:
-			sprite.rotation = randf_range(-0.22, 0.22)
+	sprite.rotation = angle
 	var last: int = HIT_COLUMNS * HIT_ROWS - 1
 	var tween: Tween = create_tween()
 	# 맞은 순간의 그림을 잠깐 붙들었다가 흩뿌린다.
@@ -178,12 +192,12 @@ func fly(texture: Texture2D, from: Vector2, to: Vector2, time: float, from_size:
 	tween.chain().tween_callback(sprite.queue_free)
 
 
-func _sprite(texture: Texture2D, at: Vector2, size: float) -> Sprite2D:
+func _sprite(texture: Texture2D, at: Vector2, size: float, layer: Node2D = self) -> Sprite2D:
 	var sprite := Sprite2D.new()
 	sprite.texture = texture
-	sprite.position = at
 	sprite.scale = Vector2.ONE * size
-	add_child(sprite)
+	layer.add_child(sprite)
+	sprite.global_position = at
 	return sprite
 
 

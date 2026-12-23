@@ -33,5 +33,5 @@ foot = Vector2(366, 474)
 frame_height = 312.0
 attack_windup = 0.43333333333333335
 attack_time = 1.1333333333333333
-color = Color(0.588235, 0.137255, 0.101961, 1)
+color = Color(0.77, 0.69, 0.42, 1)
 height = 312.0

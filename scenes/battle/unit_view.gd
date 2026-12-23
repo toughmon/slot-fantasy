@@ -22,9 +22,15 @@ const PUSH_SPRING: float = 21.0
 const PUSH_HEIGHT: float = 190.0
 ## 공격을 피할 때 물러서는 거리(px)
 const DODGE_STEP: float = 34.0
+## 달리기 동작을 가장 빠르게 돌리는 배율. 더 빠르면 종종걸음처럼 보인다.
+const MAX_STRIDE: float = 1.5
 
 var unit: Combatant
-var running: bool = false
+## 땅을 딛고 나아가는 빠르기 (BattleState.pace)
+var pace: float = 0.0
+var running: bool:
+	get:
+		return absf(pace) > 0.05
 var guarded: bool = false
 
 var _shown_ratio: float = 1.0
@@ -76,6 +82,7 @@ func _process(delta: float) -> void:
 		_lost_ratio = maxf(_shown_ratio, move_toward(_lost_ratio, _shown_ratio, 1.6 * delta))
 	_update_loop()
 	_dust.emitting = running and unit.data.id != &"wraith"
+	_dust.speed_scale = maxf(1.0, absf(pace))
 	queue_redraw()
 
 
@@ -92,6 +99,10 @@ func _update_loop() -> void:
 		if running:
 			# 셋이 발을 똑같이 맞춰 뛰지 않게 한다.
 			_sprite.frame = randi() % _sprite.sprite_frames.get_frame_count(next)
+	# 나아가는 만큼 발을 굴러 땅에서 미끄러지지 않게 한다.
+	var stride: float = clampf(pace, -MAX_STRIDE, MAX_STRIDE)
+	if running and not is_equal_approx(_sprite.get_playing_speed(), stride):
+		_sprite.play(&"run", stride)
 
 
 ## 몸 가운데의 화면 위치. 투사체와 날아오는 그림의 목표점.
@@ -99,9 +110,17 @@ func body_position() -> Vector2:
 	return global_position + Vector2(0, -_height * 0.5)
 
 
-## 무기가 닿는 지점: 몸 앞쪽에서 조금씩 어긋난다.
+## 무기가 닿는 지점: 몸 앞쪽에서 조금씩 어긋난다. 캐릭터는 오른쪽, 몬스터는 왼쪽이 앞이다. 방패가 있으면 방패로 막는다.
 func hit_position() -> Vector2:
-	return body_position() + Vector2(-_height * 0.16, randf_range(-0.12, 0.10) * _height)
+	var character := unit.data as CharacterData
+	if character != null and character.guard_point != Vector2.ZERO:
+		return global_position + character.guard_point + Vector2(randf_range(-8.0, 12.0), randf_range(-0.10, 0.10) * _height)
+	return body_position() + Vector2(-_back() * _height * 0.16, randf_range(-0.12, 0.10) * _height)
+
+
+## 뒤로 물러서는 방향
+func _back() -> float:
+	return -1.0 if unit.is_hero else 1.0
 
 
 func top_position() -> Vector2:
@@ -133,14 +152,14 @@ func freeze(seconds: float) -> void:
 	_sprite.speed_scale = 0.0
 
 
-## 맞은 반응: 번쩍이고 뒤로 밀리며 젖혀진다. strength는 밀리는 거리(px).
-func struck(strength: float, color: Color) -> void:
+## 맞은 반응: 번쩍이고 뒤로 밀리며 젖혀진다. strength는 밀리는 거리(px), glare는 번쩍이는 세기
+func struck(strength: float, color: Color, glare: float = 0.95) -> void:
 	hurt()
 	_lost_wait = 0.22
-	_push_speed += strength * clampf(PUSH_HEIGHT / _height, 0.35, 1.0) * PUSH_SPRING * exp(1.0)
+	_push_speed += _back() * strength * clampf(PUSH_HEIGHT / _height, 0.35, 1.0) * PUSH_SPRING * exp(1.0)
 	_flash.set_shader_parameter(&"color", color.lerp(Color.WHITE, 0.72))
 	# 셋이 연달아 때려도 계속 하얗게 깜빡이지 않게, 잇따른 번쩍임은 약하게 한다.
-	var peak: float = 0.35 if _flash_wait > 0.0 else 0.95
+	var peak: float = minf(0.35, glare) if _flash_wait > 0.0 else glare
 	_flash_wait = FLASH_GAP
 	if _flash_tween != null:
 		_flash_tween.kill()
@@ -151,7 +170,7 @@ func struck(strength: float, color: Color) -> void:
 
 ## 공격을 피하며 뒤로 살짝 물러선다.
 func dodge() -> void:
-	_push_speed += (-DODGE_STEP if unit.is_hero else DODGE_STEP) * PUSH_SPRING * exp(1.0)
+	_push_speed += _back() * DODGE_STEP * PUSH_SPRING * exp(1.0)
 
 
 ## 화살이 잠시 박혀 있다가 사라진다.
@@ -184,7 +203,7 @@ func _react(delta: float) -> void:
 	if _freeze_left > 0.0:
 		_freeze_left -= delta
 		# 멈춘 동안에는 밀리지 않고 부르르 떤다.
-		_sprite.position.x = _push + (randf_range(-5.0, 5.0) if _push_speed > 0.0 else 0.0)
+		_sprite.position.x = _push + (randf_range(-5.0, 5.0) if _push_speed != 0.0 else 0.0)
 		if _freeze_left > 0.0:
 			return
 		_sprite.speed_scale = 1.0
@@ -195,7 +214,7 @@ func _react(delta: float) -> void:
 	_push_speed = (_push_speed - PUSH_SPRING * pull) * fade
 	_sprite.position.x = _push
 	_sprite.rotation = clampf(_push * 0.0042, -0.3, 0.3)
-	_sprite.scale = _base_scale * Vector2(1.0 - _push * 0.0016, 1.0 + _push * 0.0010)
+	_sprite.scale = _base_scale * Vector2(1.0 - absf(_push) * 0.0016, 1.0 + absf(_push) * 0.0010)
 
 
 func hurt() -> void:

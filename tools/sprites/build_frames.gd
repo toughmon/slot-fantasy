@@ -1,11 +1,12 @@
 extends SceneTree
 ## 스프라이트 시트(assets/sprites)를 게임에서 쓰는 SpriteFrames로 바꾸고
 ## 캐릭터, 몬스터 데이터의 발 위치와 타격 시점을 맞춘다. 체력 같은 수치는 건드리지 않는다.
-## 실행: godot --headless --path . -s tools/sprites/build_frames.gd
+## 실행: godot --headless --path . -s tools/sprites/build_frames.gd [-- hero mage ...]   (이름을 주면 그것만)
 
 
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute("res://data/sprites")
+	var only: PackedStringArray = OS.get_cmdline_user_args()
 	for folder: String in ["characters", "monsters"]:
 		for file: String in DirAccess.get_files_at("res://data/" + folder):
 			var path: String = "res://data/%s/%s" % [folder, file]
@@ -14,6 +15,8 @@ func _initialize() -> void:
 				printerr(path, " 을 읽지 못했습니다")
 				quit(1)
 				return
+			if not only.is_empty() and unit.id not in only:
+				continue
 			_build(unit)
 			ResourceSaver.save(unit, path)
 			print(unit.display_name, " 완료")
@@ -73,5 +76,7 @@ func _build(unit: UnitData) -> void:
 		character.muzzle = Vector2(info.muzzle[0], info.muzzle[1]) * ratio
 	if info.has("skill_point"):
 		character.skill_point = Vector2(info.skill_point[0], info.skill_point[1]) * ratio
+	if info.has("guard_point"):
+		character.guard_point = Vector2(info.guard_point[0], info.guard_point[1]) * ratio
 	if info.has("reach"):
 		character.reach = info.reach[0] * ratio

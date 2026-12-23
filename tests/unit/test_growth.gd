@@ -80,8 +80,8 @@ func test_can_buy_any_turns_on_with_enough_money() -> void:
 	assert_true(session.growth.can_buy_any())
 
 
-## 살 수 있는 가장 싼 것부터 산다. 가장 멀리 간 스테이지와 첫 보스 처치 시각(분, 못 잡으면 0)을 돌려준다.
-func _play(minutes: float, random_seed: int, buys: bool) -> Vector2:
+## stats 가운데 살 수 있는 가장 싼 것부터 산다. 가장 멀리 간 스테이지와 첫 보스 처치 시각(분, 못 잡으면 0)을 돌려준다.
+func _play(minutes: float, random_seed: int, stats: Array) -> Vector2:
 	var game := GameSession.new(data, random_seed)
 	var result: Array[float] = [1.0, 0.0]
 	var clock: Array[float] = [0.0]
@@ -92,30 +92,37 @@ func _play(minutes: float, random_seed: int, buys: bool) -> Vector2:
 	for i: int in roundi(minutes * 60.0 * 30.0):
 		game.tick(1.0 / 30.0)
 		clock[0] += 1.0 / 30.0
-		if buys and i % 30 == 0:
-			_buy_cheapest(game)
+		if i % 30 == 0:
+			_buy_cheapest(game, stats)
 		if result[1] > 0.0:
 			break
 	return Vector2(result[0], result[1])
 
 
-func _buy_cheapest(game: GameSession) -> void:
+func _buy_cheapest(game: GameSession, stats: Array) -> void:
 	while true:
 		var best: Array = []
 		for hero: Combatant in game.battle.party:
 			for upgrade: UpgradeData in data.upgrades:
-				if game.growth.can_buy(hero, upgrade) and (best.is_empty() or game.growth.cost(hero, upgrade) < game.growth.cost(best[0], best[1])):
+				if upgrade.stat in stats and game.growth.can_buy(hero, upgrade) and (best.is_empty() or game.growth.cost(hero, upgrade) < game.growth.cost(best[0], best[1])):
 					best = [hero, upgrade]
 		if best.is_empty():
 			return
 		game.growth.buy(best[0], best[1])
 
 
-func test_upgrades_are_what_beats_the_first_boss() -> void:
+func test_first_chapter_is_easy_whatever_you_upgrade() -> void:
+	var every: Array = data.upgrades.map(func(upgrade: UpgradeData) -> StringName: return upgrade.stat)
 	for random_seed: int in [1, 2, 3]:
-		var with_upgrades: Vector2 = _play(45.0, random_seed, true)
-		gut.p("강화하면 보스 처치까지 %.1f분" % with_upgrades.y)
-		assert_between(with_upgrades.y, 8.0, 45.0, "강화하면 잡는다")
-		var without: Vector2 = _play(45.0, random_seed, false)
+		for stats: Array in [every, [&"attack"]]:
+			var way: String = "골고루" if stats == every else "공격력만"
+			var minutes: float = _play(20.0, random_seed, stats).y
+			gut.p("%s 올리면 보스 처치까지 %.1f분" % [way, minutes])
+			assert_between(minutes, 5.0, 15.0, "%s 올려도 1장을 깬다" % way)
+
+
+func test_first_boss_still_needs_upgrades() -> void:
+	for random_seed: int in [1, 2, 3]:
+		var without: Vector2 = _play(20.0, random_seed, [])
 		assert_eq(without.y, 0.0, "강화하지 않으면 못 잡는다")
-		assert_lt(without.x, 9.0)
+		assert_gt(without.x, 5.0, "그래도 절반은 지나간다")

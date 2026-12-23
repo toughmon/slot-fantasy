@@ -24,6 +24,9 @@ var busy: float = 0.0
 var swings: int = 0
 var coins: int = 0
 var x: float = 0.0
+## 화면 위에서 움직이는 빠르기(px/s). 오른쪽이 +이고, 뒷줄 캐릭터는 늘 제자리라 0이다.
+var velocity: float = 0.0
+## 맨 앞 몬스터부터 차례로 자리를 잡았는지. 그 전에는 공격하지 않는다.
 var arrived: bool = false
 
 

@@ -1,7 +1,10 @@
-"""검사: 달리기, 대기, 내려베기, 피격, 쓰러짐"""
+"""검사: 달리기, 대기, 내려베기, 피격, 쓰러짐. 오른손에 칼, 몸 뒤쪽 왼손에 방패를 든다."""
 from puppet import *
+from shield import shield
 
 GROUND = 916.0
+#: 기준 그림에서 방패를 쥔 왼손의 위치
+GRIP = (866, 742)
 
 
 def build():
@@ -51,6 +54,9 @@ def build():
     p.bone("fore", "upper", (812, 724), (858, 738))
     p.bone("sword", "fore", (858, 740), (1024, 644))
     p.bone("pad", "chest", (784, 690), (800, 704))
+    p.bone("upper_f", "chest", (794, 698), (820, 724))
+    p.bone("fore_f", "upper_f", (820, 724), GRIP)
+    p.bone("shield", "fore_f", GRIP, (GRIP[0], GRIP[1] + 80))
     for s, hip in (("n", (752, 798)), ("f", (746, 796))):
         o = np.subtract(hip, (752, 798))
         p.bone("thigh_" + s, "pelvis", hip, np.add((822, 836), o))
@@ -64,8 +70,13 @@ def build():
         p.layer("foot_" + s, mv(boot), ["foot_" + s], tone=tone)
         p.layer("shin_" + s, mv(sh), ["shin_" + s], tone=tone)
         p.layer("thigh_" + s, mv(th), ["thigh_" + s], tone=tone)
+        if s == "f":
+            p.layer("arm_f", cv2.warpAffine(glove, np.float32([[1, 0, 7], [0, 1, 1]]), (r.w, r.h)), ["upper_f", "fore_f"], power=6, tone=.6)
     p.layer("body", body, ["pelvis", "spine", "chest", "head", "hair", "cape1", "cape2", "cape3", "cape4", "skirt_b", "skirt_f"], limit={"skirt_b": lambda x, y: x > 690, "cape4": lambda x, y: x < 640})
     p.layer("sheath", r.grab(*sheath), ["sheath"])
+    guard, mid = shield()
+    left, top = np.subtract(r.P(GRIP)[0], mid) + r.m
+    p.layer("shield", cv2.warpAffine(guard, np.float32([[1, 0, left], [0, 1, top]]), (r.w, r.h)), ["shield"])
     p.layer("sword", sword, ["sword"])
     p.layer("arm", glove, ["upper", "fore"], power=6)
     p.layer("pad", r.grab(*pauldron), ["pad"])
@@ -73,8 +84,8 @@ def build():
 
 
 KEYS = ("x", "y", "lean", "chest", "head", "up", "fore", "sword", "nx", "ny", "na", "fx", "fy", "fa")
-# 대기: 두 발을 벌려 버티고 칼을 앞으로 겨눈다.
-STAND = dict(x=0, y=-10, tilt=-3, lean=1, chest=1, head=2, up=-6, fore=4, sword=6, nx=50, ny=0, na=0, fx=-58, fy=0, fa=-10)
+# 대기: 두 발을 벌려 버티고, 방패를 앞세운 채 칼을 치켜든다. 팔이 얼굴을 가리지 않게 한다. sx, sy, sa는 방패의 앞뒤, 위아래, 기울기
+STAND = dict(x=0, y=-10, tilt=-3, lean=1, chest=1, head=2, up=35, fore=12, sword=3, nx=50, ny=0, na=0, fx=-58, fy=0, fa=-10, sx=2, sy=8, sa=-3)
 
 
 def pose(p, v, chain, hair=0.0, sheath=0.0, breathe=1.0):
@@ -83,6 +94,7 @@ def pose(p, v, chain, hair=0.0, sheath=0.0, breathe=1.0):
         q[f"cape{i + 1}"] = chain[i]
     p.leg(q, ("thigh_n", "shin_n", "foot_n"), (752 + v["nx"], 893 - v["ny"]), v["na"])
     p.leg(q, ("thigh_f", "shin_f", "foot_f"), (746 + v["fx"], 892 - v["fy"]), v["fa"])
+    p.leg(q, ("upper_f", "fore_f", "shield"), lambda out: at(out["chest"], GRIP) + (v.get("sx", 0), v.get("sy", 0)), v.get("sa", 0), bend=-1)
     # 치맛자락은 허벅지를 반쯤 따라간다.
     q["skirt_f"] = np.clip((max(v["nx"], v["fx"]) - 50) * .22, -14, 16)
     q["skirt_b"] = np.clip((min(v["nx"], v["fx"]) + 50) * .20, -16, 12)
@@ -96,7 +108,7 @@ def run_values(t):
     # 디딘 직후 가장 낮고, 두 발이 뜰 때 가장 높다.
     # 골반부터 앞으로 숙이고 발은 몸 뒤쪽에서 길게 밀어낸다. 발이 몸보다 앞서면 뒤로 주저앉아 보인다.
     back = -24
-    return dict(x=0, y=-13 - 7 * c(2, .45), tilt=-9 + 1.5 * c(2, .15), lean=-6 + 1.8 * c(2, .2), chest=-2 + 3 * c(1, .05), head=10 - 1.6 * c(2, .25), up=7 + 6 * c(1, .55), fore=3 * c(1, .62) + 4, sword=5 + 3 * c(1, .70) + 2.5 * c(2, .4), nx=nx + back, ny=ny, na=na, fx=fx + back, fy=fy, fa=fa)
+    return dict(x=0, y=-13 - 7 * c(2, .45), tilt=-9 + 1.5 * c(2, .15), lean=-6 + 1.8 * c(2, .2), chest=-2 + 3 * c(1, .05), head=10 - 1.6 * c(2, .25), up=43 + 5 * c(1, .55), fore=16 + 3 * c(1, .62), sword=7 + 3 * c(1, .70) + 2.5 * c(2, .4), sx=2 + 5 * c(1, .1), sy=6 + 3 * c(2, .3), sa=-6 + 3 * c(1, .2), nx=nx + back, ny=ny, na=na, fx=fx + back, fy=fy, fa=fa)
 
 
 def attack_values(f):
@@ -110,9 +122,13 @@ def attack_values(f):
         "lean": [(0, 1), (4, 13, "o"), (5.4, 15, "l"), (7, -13, "i"), (8.5, -17, "o"), (13, -14), (22, 1)],
         "chest": [(0, 1), (4, 9, "o"), (5.4, 10, "l"), (7, -7, "i"), (9, -9, "o"), (13, -7), (22, 1)],
         "head": [(0, 2), (4, -13, "o"), (5.4, -14, "l"), (7, 18, "i"), (13, 16), (22, 2)],
-        "up": [(0, -6), (4, 80, "o"), (5.4, 86, "l"), (7, 0, "i"), (8.5, -8, "o"), (13, -5), (22, -6)],
-        "fore": [(0, 4), (4, 32, "o"), (5.4, 38, "l"), (7, 0, "i"), (9, -4, "o"), (13, -3), (22, 4)],
-        "sword": [(0, 6), (4, 16, "o"), (5.4, 28, "l"), (6.4, 26, "s"), (7, -2, "i"), (8.5, -9, "o"), (13, -5), (22, 6)],
+        "up": [(0, 35), (4, 80, "o"), (5.4, 86, "l"), (7, 0, "i"), (8.5, -8, "o"), (13, -5), (22, 35)],
+        "fore": [(0, 12), (4, 32, "o"), (5.4, 38, "l"), (7, 0, "i"), (9, -4, "o"), (13, -3), (22, 12)],
+        "sword": [(0, 3), (4, 16, "o"), (5.4, 28, "l"), (6.4, 26, "s"), (7, -2, "i"), (8.5, -9, "o"), (13, -5), (22, 3)],
+        # 칼을 내려치는 동안 방패는 몸 쪽으로 당겨 균형을 잡는다.
+        "sx": [(0, 2), (4, 8, "o"), (5.4, 10, "l"), (7, -26, "i"), (9, -34, "o"), (13, -30), (22, 2)],
+        "sy": [(0, 8), (4, -4, "o"), (5.4, -6, "l"), (7, 10, "i"), (9, 14, "o"), (13, 12), (22, 8)],
+        "sa": [(0, -3), (4, 5, "o"), (5.4, 7, "l"), (7, -16, "i"), (9, -22, "o"), (13, -18), (22, -3)],
         "nx": [(0, 50), (4, 38, "o"), (5.4, 38, "l"), (7, 148, "s"), (14, 148, "l"), (20, 50), (22, 50)],
         "ny": [(0, 0), (4, 10, "o"), (5.4, 16, "l"), (6.4, 20, "s"), (7, 0, "i"), (14, 0, "l"), (17, 14), (20, 0), (22, 0)],
         "na": [(0, 0), (4, 14), (6.4, 16), (7, 0, "i"), (14, 0), (17, -14), (20, 0), (22, 0)],
@@ -160,7 +176,7 @@ def frames(p):
     vs = []
     for i in range(n):
         b = np.sin(2 * np.pi * i / n)
-        vs.append({**STAND, "y": STAND["y"] - 2.2 * b, "lean": 1 + .9 * b, "chest": 1 + 1.2 * np.sin(2 * np.pi * i / n - .5), "head": 2 - 1.2 * np.sin(2 * np.pi * i / n - .8), "up": -6 + 1.8 * np.sin(2 * np.pi * i / n - .7), "sword": 6 + 2.6 * np.sin(2 * np.pi * i / n - 1.2)})
+        vs.append({**STAND, "y": STAND["y"] - 2.2 * b, "lean": 1 + .9 * b, "chest": 1 + 1.2 * np.sin(2 * np.pi * i / n - .5), "head": 2 - 1.2 * np.sin(2 * np.pi * i / n - .8), "up": 35 + 1.8 * np.sin(2 * np.pi * i / n - .7), "sword": 3 + 2.6 * np.sin(2 * np.pi * i / n - 1.2), "sy": 8 - 1.6 * np.sin(2 * np.pi * i / n - .4), "sa": -3 + 1.2 * np.sin(2 * np.pi * i / n - .9)})
     ch = springs([(0, v["y"]) for v in vs], 4, gain=1, flutter=3.2, cycles=2, loop=True)
     out["idle"] = ([p.draw(pose(p, v, c, hair=c[1] * 1.4, breathe=1 + .008 * np.sin(2 * np.pi * i / n))) for i, (v, c) in enumerate(zip(vs, ch))], 12, True, -1)
     # 달리기
@@ -198,15 +214,17 @@ def frames(p):
                 img = r.over(img, p.trail(states, "sword", (905, 712), tip, power=(1, 1, .75, .4)[f - k + 1], hot=RED))
         fs.append(img)
     out["skill"] = (fs, 30, False, WAVES[0])
-    # 피격
+    # 피격: 방패를 치켜들어 막는다.
     fs = []
-    hit = {"x": [(0, 0), (1.5, -20, "o"), (4, -16), (9, 0)], "lean": [(0, 1), (1.5, 15, "o"), (4, 11), (9, 1)], "chest": [(0, 1), (1.5, 10, "o"), (9, 1)], "head": [(0, 2), (1, 16, "o"), (3, -5), (9, 2)], "up": [(0, -6), (2, 18, "o"), (9, -6)], "sword": [(0, 6), (2, 24, "o"), (9, 6)], "y": [(0, -10), (2, -3, "o"), (9, -10)]}
+    hit = {"x": [(0, 0), (1.5, -20, "o"), (4, -16), (9, 0)], "lean": [(0, 1), (1.5, 15, "o"), (4, 11), (9, 1)], "chest": [(0, 1), (1.5, 10, "o"), (9, 1)], "head": [(0, 2), (1, 16, "o"), (3, -5), (9, 2)], "up": [(0, 35), (2, 46, "o"), (9, 35)], "sword": [(0, 3), (2, 20, "o"), (9, 3)], "y": [(0, -10), (2, -3, "o"), (9, -10)],
+           "sx": [(0, 2), (1.2, 14, "o"), (4, 4), (9, 2)], "sy": [(0, 8), (1.2, -16, "o"), (4, -12), (9, 8)], "sa": [(0, -3), (1.2, 16, "o"), (4, 9), (9, -3)]}
     vs = [{**STAND, **{k: float(curve(v, f)) for k, v in hit.items()}} for f in range(1, 10)]
     ch = springs([(v["x"], v["y"]) for v in vs], 4, gain=.8, flutter=2)
     out["hurt"] = ([p.draw(pose(p, v, c, hair=c[1])) for v, c in zip(vs, ch)], 30, False, -1)
     # 쓰러짐: 비틀거리다 한쪽 무릎을 꿇고 칼을 짚는다.
     fall = {"x": [(0, 0), (4, -16, "o"), (12, -6)], "y": [(0, -10), (4, -2), (10, 46, "i"), (11.5, 40, "o"), (13, 44)], "lean": [(0, 1), (4, 16, "o"), (10, -20, "i"), (13, -16), (16, -18)], "chest": [(0, 2), (4, 8), (11, -12), (16, -13)],
-            "head": [(0, 2), (3, 16, "o"), (10, -14), (13, -30, "o"), (16, -28)], "up": [(0, -6), (4, 30, "o"), (10, 14, "i"), (16, 12)], "fore": [(0, 4), (4, 10), (10, 0)], "sword": [(0, 6), (4, 24, "o"), (10, -46, "i"), (16, -45)],
+            "head": [(0, 2), (3, 16, "o"), (10, -14), (13, -30, "o"), (16, -28)], "up": [(0, 35), (4, 42, "o"), (10, 14, "i"), (16, 12)], "fore": [(0, 12), (4, 14), (10, 0)], "sword": [(0, 3), (4, 24, "o"), (10, -46, "i"), (16, -45)],
+            "sx": [(0, 2), (4, -4, "o"), (10, 10, "i"), (16, 8)], "sy": [(0, 8), (4, 14), (10, 26, "i"), (16, 26)], "sa": [(0, -3), (4, 12, "o"), (10, -14, "i"), (13, -9), (16, -10)],
             "nx": [(0, 50), (6, 44), (10, 44)], "fx": [(0, -58), (8, -72), (16, -74)], "na": [(0, 0)], "fa": [(0, -10), (10, -74, "i"), (16, -76)], "fy": [(0, 0), (10, 5)]}
     vs = [{**STAND, **tween(fall, f)} for f in range(17)]
     ch = springs([(v["x"], v["y"]) for v in vs], 4, gain=.8, flutter=1)
@@ -217,4 +235,4 @@ def frames(p):
 if __name__ == "__main__":
     puppet = build()
     blow = pose(puppet, attack_values(9), (0, 0, 0, 0))
-    bake(puppet, "hero", 290, (735, GROUND), frames(puppet), reach=at(blow["sword"], (1024, 644)), skill_point=at(pose(puppet, wave_values(34), (0, 0, 0, 0))["sword"], (980, 670)))
+    bake(puppet, "hero", 290, (735, GROUND), frames(puppet), reach=at(blow["sword"], (1024, 644)), skill_point=at(pose(puppet, wave_values(34), (0, 0, 0, 0))["sword"], (980, 670)), guard_point=at(pose(puppet, STAND, (0, 0, 0, 0))["shield"], GRIP))

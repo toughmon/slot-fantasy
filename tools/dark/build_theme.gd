@@ -36,7 +36,7 @@ func _initialize() -> void:
 		t.set_stylebox(part[0], "ProgressBar", box)
 	print(error_string(ResourceSaver.save(t, "res://scenes/ui/game_theme.tres")))
 
-	for c: Array in [["hero", "b8492f", 725.0, 290.0, 250.0], ["archer", "9aa898", 505.0, 278.0, 1300.0], ["mage", "8a63d8", 300.0, 390.0, 1500.0]]:
+	for c: Array in [["hero", "b8492f", 640.0, 290.0, 250.0], ["archer", "9aa898", 415.0, 278.0, 1300.0], ["mage", "8a63d8", 220.0, 390.0, 1500.0]]:
 		var path: String = "res://data/characters/%s.tres" % c[0]
 		var r: CharacterData = load(path)
 		r.color = Color(c[1])
@@ -52,8 +52,8 @@ func _initialize() -> void:
 	for m: Array in [
 		["wolf", &"wolf", "그림자 늑대", 178.0, 0.9, 1.0, 1.0, 450.0, 1, 190.0, false, "6d82b4", 110.0],
 		["wraith", &"wraith", "망령 늑대", 215.0, 1.0, 1.1, 1.1, 340.0, 2, 190.0, false, "7f79bd", 90.0],
-		["ogre", &"ogre", "오우거", 312.0, 2.4, 1.6, 2.4, 99.0, 3, 320.0, false, "96231a", 130.0],
-		["ogre_chief", &"ogre", "오우거 족장", 450.0, 15.0, 2.5, 20.0, 143.0, 10, 440.0, true, "96231a", 190.0],
+		["ogre", &"ogre", "오우거", 312.0, 2.4, 1.6, 2.4, 99.0, 3, 320.0, false, "c4b06b", 130.0],
+		["ogre_chief", &"ogre", "오우거 족장", 450.0, 10.0, 1.8, 20.0, 143.0, 10, 440.0, true, "c4b06b", 190.0],
 	]:
 		var path: String = "res://data/monsters/%s.tres" % m[0]
 		var r: MonsterData = load(path) if ResourceLoader.exists(path) else MonsterData.new()

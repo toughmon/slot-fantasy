@@ -19,10 +19,10 @@ extends Resource
 
 @export_group("몬스터 1스테이지 기준값")
 @export var monster_hp: float = 130.0
-@export var monster_hp_growth: float = 1.12
+@export var monster_hp_growth: float = 1.08
 ## 기본 공격과 스킬에 함께 쓴다.
-@export var monster_attack: float = 22.0
-@export var monster_attack_growth: float = 1.10
+@export var monster_attack: float = 16.0
+@export var monster_attack_growth: float = 1.06
 ## 방어력과 스킬 방어력에 함께 쓴다.
 @export var monster_defense: float = 10.0
 @export var monster_defense_growth: float = 1.10

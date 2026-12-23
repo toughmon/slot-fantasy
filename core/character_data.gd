@@ -28,5 +28,9 @@ extends UnitData
 @export var skill_point: Vector2 = Vector2(0, -260)
 ## 프레임 안에서 머리 꼭대기 가운데 (발 기준). 강화 창의 얼굴 그림을 자를 때 쓴다.
 @export var face: Vector2 = Vector2(0, -280)
+## 방패 한가운데 (발 기준). 있으면 몸 대신 방패에 맞는다. 없으면 0
+@export var guard_point: Vector2 = Vector2.ZERO
 ## 화면에서 서 있는 가로 위치
 @export var position_x: float = 0.0
+## 대열 앞으로 뛰쳐나가 적을 맞는 빠르기(px/s). 0이면 자리를 지킨다.
+@export var charge_speed: float = 0.0

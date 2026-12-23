@@ -262,7 +262,8 @@ class Puppet:
 
     # ---- 다리 ----
     def leg(self, pose, names, ankle, foot_angle, bend=1):
-        """발목이 ankle(월드 좌표)에 오도록 허벅지와 정강이를 푼다. bend=1이면 무릎이 오른쪽."""
+        """발목이 ankle(월드 좌표)에 오도록 허벅지와 정강이를 푼다. bend=1이면 무릎이 오른쪽.
+        몸을 따라가야 하는 팔은 ankle에 {뼈: 행렬}을 받아 위치를 주는 함수를 넣는다."""
         thigh, shin, foot = names
         _, hip, knee = self.bones[thigh]
         _, knee2, ank = self.bones[shin]
@@ -271,7 +272,7 @@ class Puppet:
 
         def do_thigh(out, base):
             h = at(base, hip)
-            d = np.array(ankle, float) - h
+            d = np.array(ankle(out) if callable(ankle) else ankle, float) - h
             L = np.clip(np.linalg.norm(d), abs(l1 - l2) + 2, (l1 + l2) * .995)
             u = d / max(np.linalg.norm(d), 1e-6)
             c = (l1 ** 2 + L ** 2 - l2 ** 2) / (2 * l1 * L)

@@ -60,6 +60,11 @@ func close() -> void:
 	Sound.play(&"click")
 
 
+## 창의 왼쪽 끝. 닫혀 있으면 아무것도 가리지 않는다.
+func left_edge() -> float:
+	return $Box.global_position.x if visible else INF
+
+
 func refresh() -> void:
 	if not visible:
 		return

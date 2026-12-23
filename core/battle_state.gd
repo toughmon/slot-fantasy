@@ -23,6 +23,17 @@ enum Phase { RUNNING, FIGHTING, WIPED }
 
 ## 달리기 동작에서 발이 땅을 미는 속도와 같아야 미끄러져 보이지 않는다.
 const SCROLL_SPEED: float = 442.0
+## 앞서 나간 캐릭터를 동료들이 따라잡는 동안 더해지는 빠르기(px/s). 가까워질수록 느려진다.
+const CATCH_UP_SPEED: float = 330.0
+const CATCH_UP_MIN: float = 40.0
+## 앞장서는 캐릭터가 적을 맞으러 나가는 한계. 더 나가면 동료와 따로 노는 것처럼 보인다.
+const FRONT_LINE: float = 1080.0
+## 싸우면서 다음 몬스터에게 다가가는 한계. 궁수의 화살이 닿는 곳까지다.
+const ADVANCE_LINE: float = 1300.0
+## 창이 화면을 가려도 맨 앞 몬스터는 이만큼 보이게 한다.
+const FRONT_ROOM: float = 190.0
+## 몬스터가 등장하는 자리. 화면 오른쪽 끝에서 이만큼 바깥이다.
+const SPAWN_MARGIN: float = 130.0
 const RUN_TIME: float = 0.8
 const WIPE_TIME: float = 2.0
 ## 맨 앞 캐릭터와 맨 앞 몬스터의 몸 앞쪽 사이 거리. 칼끝이 몸속까지 들어가야 한다.
@@ -45,14 +56,17 @@ var stones: int = 0
 var guard_left: float = 0.0
 ## 보스전 남은 시간. 보스전이 아니면 0
 var boss_time_left: float = 0.0
-## 몬스터가 등장하는 위치. 화면이 넓으면 화면 쪽에서 늘려 준다.
-var spawn_x: float = 2050.0
+## 화면의 가로 길이. 화면이 더 넓으면 화면 쪽에서 알려 준다.
+var view_width: float = 1920.0
+## 창에 가리지 않은 오른쪽 끝. 앞장서는 캐릭터는 창 뒤로 나가 싸우지 않는다.
+var open_width: float = INF
 var rng := RandomNumberGenerator.new()
 
 var _phase_left: float = RUN_TIME
 var _wave_size: int = 1
-## 이번 웨이브의 몬스터와 맞붙었는지. 그 뒤로는 파티가 제자리에서 싸운다.
+## 이번 웨이브의 몬스터와 맞붙었는지. 그 뒤로는 앞장선 캐릭터가 다음 적에게 나아갈 때만 움직인다.
 var _engaged: bool = false
+var _scroll: float = 0.0
 var _slam_left: float = 0.0
 ## 개발용으로 보스전에 건너뛰기 전의 스테이지. 건너뛰지 않았으면 0
 var _skipped_from: int = 0
@@ -101,14 +115,19 @@ func _init(data: GameData, random_seed: int = -1) -> void:
 
 
 func tick(delta: float) -> void:
+	# 멈춘 프레임. 움직인 거리를 시간으로 나눌 수 없다.
+	if delta <= 0.0:
+		return
 	guard_left = maxf(0.0, guard_left - delta)
 	_tick_pending(delta)
 	match phase:
 		Phase.RUNNING:
+			_move_party(delta)
 			_phase_left -= delta
 			if _phase_left <= 0.0:
 				_spawn_wave()
 		Phase.FIGHTING:
+			_move_party(delta)
 			_move_monsters(delta)
 			_cast_queued_skills()
 			_tick_attacks(delta)
@@ -139,6 +158,20 @@ func skip_to_boss() -> void:
 ## 배경이 흐르고 파티가 달리는 중인지
 func is_scrolling() -> bool:
 	return phase == Phase.RUNNING or phase == Phase.FIGHTING and not _engaged
+
+
+## 배경이 흐르는 빠르기(px/s)
+func scroll_speed() -> float:
+	return _scroll
+
+
+## 땅을 딛고 나아가는 빠르기. 1이면 달리기 동작 그대로, 0이면 서 있고, 음수면 뒷걸음질이다.
+func pace(unit: Combatant) -> float:
+	# 싸우다 함께 나아갈 때는 하던 공격을 마저 하고 따라간다.
+	if unit.is_hero and _engaged and unit.busy > 0.0:
+		return 0.0
+	var forward: float = unit.velocity + _scroll
+	return forward / SCROLL_SPEED if unit.is_hero else -forward / (unit.data as MonsterData).speed
 
 
 ## 스테이지 진행도 0~1
@@ -182,7 +215,7 @@ func _spawn_wave() -> void:
 	_engaged = false
 	var lineup: Array[MonsterData] = _pick_wave()
 	_wave_size = lineup.size()
-	var x: float = spawn_x
+	var x: float = view_width + SPAWN_MARGIN
 	for data: MonsterData in lineup:
 		var monster := Combatant.new()
 		monster.data = data
@@ -224,20 +257,64 @@ func _pick_wave() -> Array[MonsterData]:
 	return lineup
 
 
+## 앞장서는 캐릭터는 적이 나타나면 대열에서 뛰쳐나가 맞붙는다. 웨이브가 끝나면 동료들이 달려와 따라잡는다.
+func _move_party(delta: float) -> void:
+	_scroll = SCROLL_SPEED if is_scrolling() else 0.0
+	for hero: Combatant in party:
+		var data := hero.data as CharacterData
+		if data.charge_speed <= 0.0:
+			continue
+		var from: float = hero.x
+		var line: float = _front_line(data.position_x)
+		if not hero.is_alive():
+			# 쓰러진 자리는 땅과 함께 뒤로 흐른다.
+			hero.x = move_toward(hero.x, minf(hero.x, data.position_x), _scroll * delta)
+		elif hero.x > line:
+			# 캐릭터는 하던 대로 달리거나 싸우고, 화면이 더 흘러 동료들이 가까워진다.
+			hero.x = move_toward(hero.x, line, clampf((hero.x - line) * 4.0, CATCH_UP_MIN, CATCH_UP_SPEED) * delta)
+			_scroll += (from - hero.x) / delta
+		elif not monsters.is_empty() and (not _engaged or hero.busy <= 0.0):
+			# 맨 앞 몬스터와 맞붙는 곳까지 간다. 쓰러졌다가 적 한가운데서 일어났으면 물러선다.
+			var meet: float = monsters[0].x - (monsters[0].data as MonsterData).front - MELEE_GAP
+			var next: float = move_toward(hero.x, maxf(meet, data.position_x), data.charge_speed * delta)
+			hero.x = minf(next, line)
+			if _engaged:
+				# 더 나갈 자리가 없으면 화면이 흘러 동료들도 함께 다음 적에게 나아간다.
+				_scroll += (next - hero.x) / delta
+		hero.velocity = (hero.x - from) / delta
+
+
+## 앞장서는 캐릭터가 화면에서 나갈 수 있는 한계. 줄 끝의 몬스터까지 보이고, 창 뒤로는 나가지 않는다.
+func _front_line(home: float) -> float:
+	if monsters.is_empty():
+		return home
+	var line: float = view_width - MELEE_GAP
+	for monster: Combatant in monsters:
+		line -= (monster.data as MonsterData).width
+	line = minf(line, ADVANCE_LINE if _engaged else FRONT_LINE)
+	return maxf(home, minf(line, open_width - FRONT_ROOM - MELEE_GAP))
+
+
 func _move_monsters(delta: float) -> void:
-	var scroll: float = SCROLL_SPEED if is_scrolling() else 0.0
-	var front_hero: Combatant = front_hero()
-	var edge: float = (party[0] if front_hero == null else front_hero).x + MELEE_GAP
+	var front: Combatant = front_hero()
+	var edge: float = (party[0] if front == null else front).x + MELEE_GAP
+	var settled: bool = true
 	for monster: Combatant in monsters:
 		var data := monster.data as MonsterData
 		var stop_x: float = edge + data.front
-		edge += data.width
+		var from: float = monster.x
 		# 앞이 비면 다가서고, 쓰러졌던 앞사람이 일어나면 물러선다.
-		monster.x = move_toward(monster.x, stop_x, (data.speed + scroll) * delta)
-		monster.arrived = is_equal_approx(monster.x, stop_x)
+		monster.x = move_toward(monster.x, stop_x, (data.speed + _scroll) * delta)
+		monster.velocity = (monster.x - from) / delta
+		settled = settled and is_equal_approx(monster.x, stop_x)
+		monster.arrived = settled
+		# 뒤의 몬스터는 바로 앞 몬스터가 있는 곳까지만 온다. 느린 오우거를 앞질러 겹치지 않는다.
+		edge = monster.x - data.front + data.width
 	if not _engaged and not monsters.is_empty() and monsters[0].arrived:
 		_engaged = true
+		_scroll = 0.0
 		for i: int in party.size():
+			party[i].velocity = 0.0
 			party[i].cooldown = maxf(party[i].cooldown, i * OPENING_GAP)
 
 
@@ -248,7 +325,7 @@ func _gap(hero: Combatant, monster: Combatant) -> float:
 
 ## 달리는 중이거나 앞선 동작이 끝나지 않았으면 새 동작을 시작하지 않는다.
 func _can_act(unit: Combatant) -> bool:
-	return _engaged and unit.is_alive() and unit.busy <= 0.0
+	return _engaged and unit.is_alive() and unit.busy <= 0.0 and is_zero_approx(pace(unit))
 
 
 func _tick_attacks(delta: float) -> void:
@@ -383,6 +460,7 @@ func _damage(target: Combatant, amount: float, attacker: Combatant = null, skill
 
 
 func _finish_wave() -> void:
+	_engaged = false
 	_pending.clear()
 	if wave < game_data.waves_per_stage:
 		wave += 1
@@ -394,6 +472,9 @@ func _finish_wave() -> void:
 
 func _wipe() -> void:
 	phase = Phase.WIPED
+	_scroll = 0.0
+	for unit: Combatant in party + monsters:
+		unit.velocity = 0.0
 	_phase_left = WIPE_TIME
 	_pending.clear()
 	_queued_skills.clear()

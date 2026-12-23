@@ -6,12 +6,19 @@ const CREAM := Color("e8dcc2")
 const GOLD := Color("e3a95a")
 const HEAL_GREEN := Color("a9c79a")
 const HURT_RED := Color("d4573d")
+const HURT_NUMBER := Color("ffc4ae")
 const CRITICAL := Color("ff8a3d")
 const DODGE_BLUE := Color("a9c7e0")
 ## 몬스터가 쓰는 스킬의 이름과 피해 숫자
 const CURSE_PURPLE := Color("bd96ee")
-## 어두운 그림이라 1보다 큰 값으로 붉게 번쩍이게 한다.
-const HURT_FLASH := Color(2.4, 1.0, 0.85)
+## 갑옷과 무기가 부딪쳐 튀는 불똥. 청소년도 하는 게임이라 맞은 자국에 핏빛은 쓰지 않는다.
+const SPARK := Color("ffb840")
+## 땅을 내려칠 때 이는 흙먼지
+const DUST := Color("8d7a62")
+## 할퀴어 공격하는 몬스터. 나머지는 무겁게 내려친다.
+const CLAWED: Array[StringName] = [&"wolf", &"wraith"]
+## 어두운 그림이라 1보다 큰 값으로 환하게 번쩍이게 한다.
+const HURT_FLASH := Color(1.9, 1.8, 1.55)
 const HEAL_FLASH := Color(1.5, 1.9, 1.4)
 const UPGRADE_FLASH := Color(1.9, 1.6, 1.0)
 ## 캐릭터의 무기(슬롯 그림)별 타격 이펙트
@@ -86,10 +93,13 @@ func _ready() -> void:
 	_hud.unfinished_pressed.connect(func() -> void: _effects.banner(_center(), "준비 중입니다", CREAM))
 	_slot.symbol_launched.connect(_on_symbol_launched)
 	_skills.shook.connect(func(strength: float) -> void: _shake = maxf(_shake, minf(strength, MAX_SHAKE)))
+	_effects.shots = $World/Units/Shots
 
 	# 뒤에 선 캐릭터부터 그려 앞사람이 위에 오게 한다.
 	for i: int in range(battle.party.size() - 1, -1, -1):
 		_add_unit(battle.party[i])
+	# 마법과 화살은 맨 앞에 나선 기사의 얼굴을 가리지 않게 그 뒤로 지나간다.
+	_units.move_child(_effects.shots, _views[battle.party[0]].get_index() - 1)
 	_slot.setup(session.slot)
 	_hud.setup(session)
 	_shown_stage = battle.stage
@@ -101,12 +111,11 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var battle: BattleState = session.battle
+	battle.open_width = _hud.open_width()
 	session.tick(delta)
-	var scrolling: bool = battle.is_scrolling()
-	if scrolling:
-		_background.scroll(BattleState.SCROLL_SPEED * delta)
+	_background.scroll(battle.scroll_speed() * delta)
 	for unit: Combatant in _views:
-		_views[unit].running = scrolling if unit.is_hero else not unit.arrived
+		_views[unit].pace = battle.pace(unit)
 		_views[unit].guarded = unit.is_hero and battle.guard_left > 0.0
 	_hud.show_progress(battle.progress())
 	if battle.boss_time_left > 0.0:
@@ -174,7 +183,7 @@ func _layout() -> void:
 	_leaves.emission_rect_extents.x = view_size.x * 0.7
 	_units.position.y = view_size.y * GROUND_RATIO
 	_slot.position = Vector2(view_size.x / 2.0, SLOT_Y)
-	session.battle.spawn_x = maxf(2050.0, view_size.x + 130.0)
+	session.battle.view_width = maxf(1920.0, view_size.x)
 
 
 func _add_unit(unit: Combatant) -> void:
@@ -212,10 +221,7 @@ func _on_attack_started(attacker: Combatant, target: Combatant, windup: float, t
 	if not attacker.is_alive() or not _views.has(target):
 		return
 	Sound.play(&"bow_shot" if HIT_KINDS[character.symbol_id] == &"pierce" else &"magic_shot")
-	var to: Vector2 = _views[target].body_position()
-	if HIT_KINDS[character.symbol_id] == &"arcane":
-		to.y -= BattleEffects.MAGIC_AIM
-	_effects.projectile(character.projectile, _views[attacker].muzzle_position(), to, travel, character.projectile_scale, _views[target])
+	_effects.projectile(character.projectile, _views[attacker].muzzle_position(), _views[target].body_position(), travel, character.projectile_scale, _views[target])
 
 
 func _play_attack(attacker: Combatant, windup: float) -> void:
@@ -277,7 +283,8 @@ func _on_monster_cast(monster: Combatant, skill: SkillData, targets: Array[Comba
 		return
 	Sound.play(&"boss_slam", 0.0, 1.0 if boss else 1.3)
 	_shake = maxf(_shake, MAX_SHAKE if boss else 9.0)
-	_effects.burst(Vector2(420, _units.global_position.y), 460.0 if boss else 320.0, Color("8d7a62"))
+	for target: Combatant in targets:
+		_effects.burst(Vector2(target.x, _units.global_position.y), 320.0 if boss else 230.0, DUST)
 
 
 func _on_dodged(target: Combatant, _attacker: Combatant) -> void:
@@ -293,9 +300,11 @@ func _on_damaged(target: Combatant, amount: int, attacker: Combatant, skill: Ski
 	var view: UnitView = _views[target]
 	if target.is_hero:
 		Sound.play(&"armor_hit")
-		view.hurt()
 		view.flash(HURT_FLASH)
-		_effects.number(view.body_position(), Hud.with_commas(amount), HURT_RED if skill == null else CURSE_PURPLE, 26 if skill == null else 36)
+		_strike_hero(view, attacker, skill)
+		# 맞은 자국과 겹쳐도 읽히게 밝은 색으로, 몸 위쪽에 쓴다.
+		var at: Vector2 = view.body_position() - Vector2(0, target.data.height * 0.22)
+		_effects.number(at, Hud.with_commas(amount), HURT_NUMBER if skill == null else CURSE_PURPLE, 32 if skill == null else 38)
 	else:
 		_strike(view, attacker, skill)
 		# 연타는 숫자가 한 줄로 쌓이지 않게 흩뜨린다.
@@ -323,7 +332,7 @@ func _strike(view: UnitView, attacker: Combatant, skill: SkillData) -> void:
 		return
 	var character := attacker.data as CharacterData
 	var kind: StringName = HIT_KINDS[character.symbol_id]
-	# 마법은 마법사의 색으로, 베이거나 찔리면 몬스터의 피 색으로 튄다.
+	# 마법은 마법사의 색으로, 베이거나 찔리면 몬스터마다 정한 색으로 튄다.
 	var color: Color = character.color if kind == &"arcane" else view.unit.data.color
 	var at: Vector2 = view.hit_position()
 	Sound.play(WEAPON_HITS[kind] if skill == null else SKILL_HITS[skill.visual])
@@ -337,9 +346,9 @@ func _strike(view: UnitView, attacker: Combatant, skill: SkillData) -> void:
 	else:
 		match skill.visual:
 			&"wave":
-				_effects.hit(kind, at, SkillEffects.BLOOD, 1.15)
-				_effects.hit(&"crush", at, SkillEffects.BLOOD, 0.7)
-				view.struck(52.0, SkillEffects.BLOOD)
+				_effects.hit(kind, at, SPARK, 1.15)
+				_effects.hit(&"crush", at, SPARK, 0.7)
+				view.struck(52.0, SPARK)
 				view.freeze(SKILL_STOP)
 			&"fire_rain":
 				view.struck(34.0, SkillEffects.FIRE)
@@ -348,6 +357,34 @@ func _strike(view: UnitView, attacker: Combatant, skill: SkillData) -> void:
 				view.struck(10.0, SkillEffects.LIGHT)
 	if kind == &"pierce":
 		view.stick(character.projectile, character.projectile_scale, 0.0 if skill == null else PI / 2.0)
+
+
+## 캐릭터가 맞는 순간: 늑대는 할퀴고, 오우거는 짓누르고, 스킬은 종류에 맞는 자국을 남긴다.
+func _strike_hero(view: UnitView, attacker: Combatant, skill: SkillData) -> void:
+	if attacker == null:
+		return
+	var at: Vector2 = view.hit_position()
+	if skill != null:
+		if skill.target == SkillData.Target.REAR:
+			_effects.hit(&"arcane", at, CURSE_PURPLE, 0.8, true)
+			view.struck(30.0, CURSE_PURPLE, 0.6)
+		else:
+			_effects.hit(&"crush", at, DUST, 0.75, true)
+			view.struck(48.0, DUST, 0.6)
+		return
+	if CLAWED.has(attacker.data.id):
+		var claw: Color = attacker.data.color.lerp(Color.WHITE, 0.35)
+		_effects.claw(at, claw, 0.6)
+		view.struck(16.0, claw, 0.4)
+		return
+	var boss: bool = (attacker.data as MonsterData).is_boss
+	_effects.hit(&"crush", at, SPARK, 0.9 if boss else 0.65, true)
+	view.struck(44.0 if boss else 32.0, SPARK, 0.6)
+	view.freeze(HIT_STOP)
+	# 때리던 중에 쓰러져 이미 사라졌을 수 있다.
+	if _views.has(attacker):
+		_views[attacker].freeze(HIT_STOP)
+	_shake = maxf(_shake, 9.0 if boss else 6.0)
 
 
 func _on_healed(target: Combatant, amount: int) -> void:

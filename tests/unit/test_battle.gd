@@ -30,6 +30,18 @@ func _fight() -> void:
 	assert_true(_run_until(func() -> bool: return battle.phase == BattleState.Phase.FIGHTING and not battle.is_scrolling()))
 
 
+## 앞에서부터 이 순서로 서 있는 웨이브가 막 나타난 전투를 찾는다.
+func _find_wave(lineup: Array[StringName]) -> void:
+	for random_seed: int in 500:
+		battle = BattleState.new(data, random_seed)
+		battle.stage = 4
+		_run_until(func() -> bool: return battle.phase == BattleState.Phase.FIGHTING, 2.0)
+		var found: Array = battle.monsters.slice(0, lineup.size()).map(func(m: Combatant) -> StringName: return m.data.id)
+		if found == lineup:
+			return
+	fail_test("%s 순서로 나오는 웨이브가 없다" % [lineup])
+
+
 func test_party_clears_first_stage_without_slot() -> void:
 	assert_true(_run_until(func() -> bool: return battle.stage == 2, 90.0))
 	assert_eq(battle.coins, 12 * 10, "몬스터 12마리분 코인")
@@ -47,6 +59,151 @@ func test_party_stops_running_while_fighting() -> void:
 	assert_true(battle.is_scrolling())
 	_fight()
 	assert_false(battle.is_scrolling())
+
+
+func test_knight_charges_out_to_meet_monsters() -> void:
+	var knight: Combatant = battle.party[0]
+	var home: float = knight.x
+	_fight()
+	assert_gt(knight.x, home + 100.0, "대열에서 뛰쳐나간다")
+	assert_gt(knight.x - battle.party[1].x, 350.0, "궁수보다 한참 앞에서 싸운다")
+	for i: int in [1, 2]:
+		assert_eq(battle.party[i].x, (battle.party[i].data as CharacterData).position_x, "뒷줄은 자리를 지킨다")
+
+
+func test_knight_walks_up_to_a_slow_monster() -> void:
+	_find_wave([&"wolf", &"ogre"])
+	_fight()
+	var knight: Combatant = battle.party[0]
+	var ogre: Combatant = battle.monsters[1]
+	# 늦게 따라온 오우거를 바로 뒤에 세운다.
+	ogre.x = knight.x + BattleState.MELEE_GAP + (battle.monsters[0].data as MonsterData).width + (ogre.data as MonsterData).front
+	knight.busy = 0.0
+	battle._damage(battle.monsters[0], 1e6)
+	var from: Array[float] = [knight.x, ogre.x]
+	assert_true(_run_until(func() -> bool: return ogre.arrived, 0.6), "오우거가 걸어오기를 기다리면 2초 가까이 걸린다")
+	assert_gt(knight.x - from[0], 2.0 * (from[1] - ogre.x), "기사가 더 많이 다가간다")
+
+
+func test_knight_never_stands_waiting_for_the_next_monster() -> void:
+	var advances: int = 0
+	# 창이 열려 더 나갈 자리가 없을 때는 동료들과 함께 나아간다.
+	for open_width: float in [INF, 1200.0]:
+		battle = BattleState.new(data, 7)
+		battle.stage = 5
+		battle.open_width = open_width
+		var knight: Combatant = battle.party[0]
+		var waiting: int = 0
+		var longest: int = 0
+		for i: int in 60 * 60 * 3:
+			battle.tick(STEP)
+			knight.hp = knight.max_hp
+			var walking: bool = battle._engaged and not battle.monsters[0].arrived and knight.busy <= 0.0
+			waiting = waiting + 1 if walking and is_zero_approx(battle.pace(knight)) else 0
+			longest = maxi(longest, waiting)
+			advances += int(walking and battle.scroll_speed() > 0.0)
+		assert_lt(longest, 3, "다음 몬스터가 걸어올 때까지 서 있지 않는다")
+	assert_gt(advances, 10, "화면이 흐르며 함께 나아간다")
+
+
+func test_back_row_reaches_the_furthest_fight() -> void:
+	for hero: Combatant in battle.party.slice(1):
+		var character := hero.data as CharacterData
+		assert_gt(character.attack_range, BattleState.ADVANCE_LINE + BattleState.MELEE_GAP - character.position_x, character.display_name)
+
+
+func test_whole_line_stays_on_screen() -> void:
+	battle.stage = 4
+	var tails: Array[float] = []
+	var was_fighting: bool = false
+	for i: int in 60 * 60 * 3:
+		battle.tick(STEP)
+		if battle._engaged and not was_fighting:
+			# 모두 자리를 잡았을 때의 줄 끝
+			var tail: float = battle.front_hero().x + BattleState.MELEE_GAP
+			for monster: Combatant in battle.monsters:
+				tail += (monster.data as MonsterData).width
+			tails.append(tail)
+		was_fighting = battle._engaged
+	assert_gt(tails.size(), 5)
+	assert_lt(tails.max(), battle.view_width + 20.0, "맞붙을 때 줄 끝의 몬스터까지 보인다")
+
+
+func test_fast_monsters_do_not_run_through_the_ogre() -> void:
+	battle.stage = 4
+	var overlap: float = 0.0
+	for i: int in 60 * 60 * 3:
+		battle.tick(STEP)
+		for k: int in range(1, battle.monsters.size()):
+			var ahead: Combatant = battle.monsters[k - 1]
+			var behind: Combatant = battle.monsters[k]
+			if ahead.x < battle.view_width:
+				var tail: float = ahead.x - (ahead.data as MonsterData).front + (ahead.data as MonsterData).width
+				overlap = maxf(overlap, tail - behind.x + (behind.data as MonsterData).front)
+	assert_lt(overlap, 1.0)
+
+
+func test_monsters_step_as_far_as_they_move() -> void:
+	_find_wave([&"ogre", &"wolf"])
+	var ogre: Combatant = battle.monsters[0]
+	var wolf: Combatant = battle.monsters[1]
+	for i: int in 30:
+		battle.tick(STEP)
+	assert_almost_eq(battle.pace(ogre), 1.0, 0.01)
+	assert_almost_eq(battle.pace(wolf), 99.0 / 450.0, 0.01, "오우거 뒤에서는 천천히 걷는다")
+	_fight()
+	battle.tick(STEP)
+	assert_almost_eq(battle.pace(ogre), 0.0, 0.001, "맞붙으면 선다")
+
+
+func test_fight_shifts_aside_when_a_panel_covers_it() -> void:
+	_fight()
+	for hero: Combatant in battle.party:
+		hero.attack = 0.0
+	var knight: Combatant = battle.party[0]
+	var front: Combatant = battle.monsters[0]
+	var gap: float = front.x - knight.x
+	battle.open_width = 1200.0
+	assert_gt(front.x, battle.open_width, "창에 가려 있다")
+	battle.party[1].busy = 0.0
+	battle.party[2].busy = 0.2
+	battle.tick(STEP)
+	assert_gt(battle.pace(battle.party[1]), 0.3, "동료들이 다가온다")
+	assert_eq(battle.pace(battle.party[2]), 0.0, "하던 공격은 마저 한다")
+	assert_almost_eq(battle.pace(knight), 0.0, 0.001, "기사는 제자리에서 계속 싸운다")
+	assert_almost_eq(battle.pace(front), 0.0, 0.001)
+	_run_until(func() -> bool: return false, 2.0)
+	assert_almost_eq(knight.x + BattleState.MELEE_GAP + BattleState.FRONT_ROOM, battle.open_width, 0.01, "맨 앞 몬스터가 창 밖으로 나온다")
+	assert_almost_eq(front.x - knight.x, gap, 0.01)
+	assert_eq(battle.scroll_speed(), 0.0, "다 옮기면 멈춘다")
+
+
+func test_stopped_frame_changes_nothing() -> void:
+	var knight: Combatant = battle.party[0]
+	_fight()
+	battle.open_width = 1200.0
+	var places: Array[float] = [knight.x, battle.monsters[0].x]
+	battle.tick(0.0)
+	assert_eq([knight.x, battle.monsters[0].x], places)
+	battle.tick(STEP)
+	assert_lt(knight.x, places[0])
+	assert_true(is_finite(battle.monsters[0].x) and is_finite(battle.scroll_speed()))
+
+
+func test_party_catches_up_with_the_knight_after_a_wave() -> void:
+	var knight: Combatant = battle.party[0]
+	var home: float = knight.x
+	_fight()
+	for monster: Combatant in battle.monsters.duplicate():
+		battle._damage(monster, 1e6)
+	assert_eq(battle.phase, BattleState.Phase.RUNNING)
+	battle._phase_left = 10.0
+	battle.tick(STEP)
+	assert_gt(battle.scroll_speed(), BattleState.SCROLL_SPEED + 100.0, "동료들이 더 빨리 달린다")
+	assert_almost_eq(battle.scroll_speed() + knight.velocity, BattleState.SCROLL_SPEED, 0.01, "기사는 같은 빠르기로 달린다")
+	_run_until(func() -> bool: return false, 3.0)
+	assert_eq(knight.x, home)
+	assert_eq(battle.scroll_speed(), BattleState.SCROLL_SPEED)
 
 
 func test_meteor_hits_every_monster() -> void:
@@ -206,10 +363,10 @@ func test_damage_tells_who_hit_and_with_what() -> void:
 func test_nobody_attacks_while_running() -> void:
 	var early: Array[int] = [0]
 	battle.attack_started.connect(func(attacker: Combatant, _t: Combatant, _w: float, _tr: float) -> void:
-		if attacker.is_hero and battle.is_scrolling():
+		if attacker.is_hero and (battle.is_scrolling() or not is_zero_approx(battle.pace(attacker))):
 			early[0] += 1)
-	battle.skill_cast.connect(func(_c: Combatant, _s: SkillData, _t: Array[Combatant]) -> void:
-		if battle.is_scrolling():
+	battle.skill_cast.connect(func(caster: Combatant, _s: SkillData, _t: Array[Combatant]) -> void:
+		if battle.is_scrolling() or not is_zero_approx(battle.pace(caster)):
 			early[0] += 1)
 	for i: int in 60 * 60:
 		if i % 300 == 0:
@@ -254,17 +411,24 @@ func test_knight_only_swings_when_the_blade_reaches() -> void:
 	assert_gt(depth.min(), 50.0, "칼끝이 몸속으로 50px 넘게 들어간다")
 
 
-func test_monsters_close_in_when_thefront_hero_falls() -> void:
+func test_monsters_close_in_when_the_front_hero_falls() -> void:
 	_fight()
 	for hero: Combatant in battle.party:
 		hero.attack = 0.0
-	var before: float = battle.monsters[0].x
-	battle.party[0].hp = 0.0
+	var knight: Combatant = battle.party[0]
+	var front: Combatant = battle.monsters[0]
+	var before: float = front.x
+	knight.hp = 0.0
 	_run_until(func() -> bool: return false, 2.0)
-	assert_lt(battle.monsters[0].x, before - 150.0, "궁수 앞까지 다가선다")
-	battle.party[0].hp = battle.party[0].max_hp
+	assert_lt(front.x, before - 150.0, "궁수 앞까지 다가선다")
+	knight.hp = knight.max_hp
+	battle.tick(STEP)
+	assert_lt(battle.pace(knight), 0.0, "적 한가운데서 일어나면 뒷걸음질로 물러선다")
+	assert_lt(battle.pace(front), 0.0)
 	_run_until(func() -> bool: return false, 2.0)
-	assert_almost_eq(battle.monsters[0].x, before, 1.0, "일어나면 물러선다")
+	assert_almost_eq(front.x - (front.data as MonsterData).front - knight.x, BattleState.MELEE_GAP, 1.0, "일어나면 다시 맞선다")
+	assert_true(front.arrived)
+	assert_gte(knight.x, (knight.data as CharacterData).position_x, "궁수 앞을 막아선다")
 
 
 func test_attack_motions_fit_their_intervals() -> void:

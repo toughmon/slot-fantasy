@@ -12,7 +12,7 @@ const WAVE: Texture2D = preload("res://assets/images/effects/skill_wave.png")
 const ARROW: Texture2D = preload("res://assets/images/effects/skill_arrow.png")
 const FIRE := Color("ff7a26")
 const LIGHT := Color("ffcf78")
-const BLOOD := Color("ff3b22")
+const CRIMSON := Color("ff3b22")
 
 ## 불덩이가 날아드는 방향과 거리, 걸리는 시간
 const FALL_WAY := Vector2(0.55, 0.835)
@@ -229,12 +229,12 @@ func _gather(caster: UnitView) -> void:
 		return
 	var at: Vector2 = caster.skill_position()
 	for i: int in 16:
-		var spark: Sprite2D = _shine(at + Vector2.from_angle(randf() * TAU) * randf_range(150.0, 330.0), 26.0, BLOOD.lerp(LIGHT, randf()))
+		var spark: Sprite2D = _shine(at + Vector2.from_angle(randf() * TAU) * randf_range(150.0, 330.0), 26.0, CRIMSON.lerp(LIGHT, randf()))
 		var tween: Tween = create_tween()
 		tween.tween_interval(randf() * 0.12)
 		tween.tween_property(spark, "position", at, 0.2).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 		tween.tween_callback(spark.queue_free)
-	var core: Sprite2D = _shine(at, 40.0, BLOOD)
+	var core: Sprite2D = _shine(at, 40.0, CRIMSON)
 	var grow: Tween = create_tween()
 	grow.tween_property(core, "scale", Vector2.ONE * 3.4, 0.33).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
 	grow.tween_callback(core.queue_free)
@@ -242,7 +242,7 @@ func _gather(caster: UnitView) -> void:
 
 func _launch_wave(from: Vector2, shape: Vector2, speed: float, flipped: bool, last: bool) -> void:
 	var size: float = shape.x
-	var halo: Sprite2D = _shine(from, 100.0, BLOOD)
+	var halo: Sprite2D = _shine(from, 100.0, CRIMSON)
 	halo.scale = Vector2(5.2, 6.4) * size
 	halo.modulate.a = 0.6
 	var blade: Sprite2D = _sprite(WAVE, from, size)
@@ -275,7 +275,7 @@ func _launch_wave(from: Vector2, shape: Vector2, speed: float, flipped: bool, la
 		sparks.emitting = false)
 	tween.tween_interval(sparks.lifetime)
 	tween.tween_callback(sparks.queue_free)
-	_flare(from, 620.0 * size, BLOOD, 0.3)
+	_flare(from, 620.0 * size, CRIMSON, 0.3)
 	_flare(from, 300.0 * size, LIGHT, 0.2)
 	if last:
 		_flash()

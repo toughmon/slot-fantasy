@@ -38,6 +38,8 @@ color = Color(0.015, 0.01, 0.025, 0)
 [node name="Units" type="Node2D" parent="World"]
 position = Vector2(0, 908)
 
+[node name="Shots" type="Node2D" parent="World/Units"]
+
 [node name="Leaves" type="CPUParticles2D" parent="."]
 position = Vector2(1150, -20)
 amount = 16
