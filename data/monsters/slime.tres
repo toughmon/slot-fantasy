@@ -11,5 +11,6 @@ display_name = "슬라임"
 frames = ExtResource("1_a5s2r")
 foot = Vector2(142, 213)
 frame_height = 156.0
+attack_time = 0.5
 color = Color(0.29803923, 0.7647059, 0.5411765, 1)
 height = 130.0

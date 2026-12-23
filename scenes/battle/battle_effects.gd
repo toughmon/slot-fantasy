@@ -16,6 +16,13 @@ const HITS: Dictionary[StringName, Array] = {
 const HIT_COLUMNS: int = 4
 const HIT_ROWS: int = 3
 const HIT_TIME: float = 0.36
+## 화살이 그리는 포물선의 높이(px). 마법은 일직선으로 날아간다.
+const ARROW_LIFT: float = 115.0
+const TAIL_LENGTH: float = 760.0
+## 마법은 몸 가운데보다 이만큼 위를 겨눈다. 앞에 선 검사의 얼굴을 비켜 간다.
+const MAGIC_AIM: float = 34.0
+## 궁수가 연달아 시위를 놓는 간격 (tools/dark/archer.py의 7프레임)
+const VOLLEY_GAP: float = 7.0 / 30.0
 
 @export var slash_texture: Texture2D
 @export var arrow_texture: Texture2D
@@ -23,6 +30,7 @@ const HIT_TIME: float = 0.36
 @export var meteor_texture: Texture2D
 @export var whirl_texture: Texture2D
 @export var volley_texture: Texture2D
+@export var tail_texture: Texture2D
 
 var _glow := GradientTexture2D.new()
 var _tints: Dictionary[Color, ShaderMaterial] = {}
@@ -42,6 +50,7 @@ func _ready() -> void:
 
 ## target을 주면 날아가는 동안 표적이 움직여도 따라가 맞는다.
 func projectile(texture: Texture2D, from: Vector2, to: Vector2, time: float, size: float = 0.5, level: bool = false, target: UnitView = null) -> void:
+	var magic: bool = texture not in [arrow_texture, volley_texture]
 	var sprite: Sprite2D = _sprite(texture, from, size)
 	if texture == arrow_texture:
 		# 화살촉이 몸에 닿는 순간 맞게 한다.
@@ -49,14 +58,22 @@ func projectile(texture: Texture2D, from: Vector2, to: Vector2, time: float, siz
 	var goal: Array[Vector2] = [to]
 	var shift: Vector2 = Vector2.ZERO if target == null else to - target.body_position()
 	var tracked: WeakRef = weakref(target)
+	# 화살은 앞에 선 동료의 머리 위로 넘긴다.
+	var lift: float = 0.0 if magic else ARROW_LIFT
 	var move := func(t: float) -> void:
 		var view := tracked.get_ref() as UnitView
 		if view != null and view.unit != null:
 			goal[0] = view.body_position() + shift
-		sprite.position = from.lerp(goal[0], t)
+		sprite.position = from.lerp(goal[0], t) - Vector2(0, lift * 4.0 * t * (1.0 - t))
 		if not level:
-			sprite.rotation = (goal[0] - from).angle()
+			sprite.rotation = (goal[0] - from - Vector2(0, lift * 4.0 * (1.0 - 2.0 * t))).angle()
 	move.call(0.0)
+	if magic:
+		_trail(sprite, from, size, time)
+		# 지팡이의 수정에서 빛이 터지며 구슬이 커져 나온다.
+		burst(from, 170.0, Color("6a45c4"))
+		sprite.scale = Vector2.ONE * size * 0.45
+		create_tween().tween_property(sprite, "scale", Vector2.ONE * size, minf(0.12, time * 0.5)).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 	var tween: Tween = create_tween()
 	tween.tween_method(move, 0.0, 1.0, time)
 	tween.tween_callback(sprite.queue_free)
@@ -64,6 +81,26 @@ func projectile(texture: Texture2D, from: Vector2, to: Vector2, time: float, siz
 
 func slash(at: Vector2, size: float) -> void:
 	_sweep(_sprite(slash_texture, at, size * 0.8), size, 0.12, 0.10)
+
+
+## 마법이 지나온 길에 남는 빛줄기. 구슬 뒤를 따라 길어졌다가 맞는 순간 스러진다.
+func _trail(orb: Sprite2D, from: Vector2, size: float, time: float) -> void:
+	var tail: Sprite2D = _sprite(tail_texture, from, size)
+	move_child(tail, orb.get_index())
+	tail.offset.x = -tail_texture.get_width() / 2.0
+	var additive := CanvasItemMaterial.new()
+	additive.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	tail.material = additive
+	var follow := func(_t: float) -> void:
+		var way: Vector2 = orb.position - from
+		tail.position = orb.position
+		tail.rotation = way.angle()
+		tail.scale = Vector2(minf(way.length(), TAIL_LENGTH * size) / tail_texture.get_width(), size * 1.5)
+	var tween: Tween = create_tween()
+	tween.tween_method(follow, 0.0, 1.0, time)
+	tween.tween_property(tail, "modulate:a", 0.0, 0.14)
+	tween.parallel().tween_property(tail, "scale:y", 0.0, 0.14)
+	tween.tween_callback(tail.queue_free)
 
 
 ## 스킬 이름에 맞는 연출. 타격 시점은 SkillData의 impact_delay, hit_gap과 맞춘다.
@@ -80,7 +117,7 @@ func play_skill(skill: SkillData, from: Vector2, targets: Array[Vector2], windup
 			_later(skill.impact_delay - 0.12, whirl.bind(center + Vector2(-60, -20), 1.15))
 			_later(skill.impact_delay, burst.bind(center, 380.0, Color("7a3524")))
 		&"fireball":
-			_later(windup, _shoot.bind(first, fireball_texture, from, targets[0], skill.impact_delay - windup, 0.75))
+			_later(windup, _shoot.bind(first, fireball_texture, from, targets[0] + Vector2(0, -MAGIC_AIM), skill.impact_delay - windup, 0.75))
 			_later(skill.impact_delay, burst.bind(targets[0], 260.0, Color("6b46b8")))
 		&"meteor":
 			var sprite: Sprite2D = _sprite(meteor_texture, center + Vector2(560, -640), 1.15)
@@ -94,7 +131,7 @@ func play_skill(skill: SkillData, from: Vector2, targets: Array[Vector2], windup
 		&"arrows":
 			if skill.hits >= 6:
 				for i: int in 3:
-					_later(skill.impact_delay - 0.2 + i * 0.22, _shoot.bind(first, volley_texture, from, targets[0] + Vector2(0, -30 + i * 25), 0.24, 0.75, true))
+					_later(skill.impact_delay - 0.2 + i * VOLLEY_GAP, _shoot.bind(first, volley_texture, from, targets[0] + Vector2(0, -30 + i * 25), 0.24, 0.75, true))
 			for i: int in skill.hits:
 				var start: Vector2 = from + Vector2(0, randf_range(-60, 30))
 				var goal: Vector2 = targets[0] + Vector2(randf_range(-24, 24), randf_range(-34, 24))

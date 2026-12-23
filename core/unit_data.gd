@@ -12,6 +12,8 @@ extends Resource
 @export var frame_height: float = 100.0
 ## 공격 동작을 시작해서 무기가 닿거나 화살이 떠날 때까지(초)
 @export var attack_windup: float = 0.25
+## 공격 동작 전체 길이(초)
+@export var attack_time: float = 0.8
 @export var color: Color = Color.WHITE
 ## 화면에 보이는 키(px, 1920x1080 기준)
 @export var height: float = 200.0

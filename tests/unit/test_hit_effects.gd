@@ -69,8 +69,21 @@ func test_projectile_follows_moving_monster() -> void:
 	await wait_seconds(0.15)
 	var arrow: Sprite2D = effects.get_child(0)
 	var goal: Vector2 = view.body_position()
-	assert_almost_eq(arrow.rotation, goal.angle(), 0.01, "옮겨 간 자리를 겨눈다")
-	assert_lt(arrow.position.x, 500.0)
+	var t: float = arrow.position.x / goal.x
+	assert_between(t, 0.1, 0.95, "옮겨 간 자리로 가는 중이다")
+	assert_almost_eq(arrow.position.y, goal.y * t - BattleEffects.ARROW_LIFT * 4.0 * t * (1.0 - t), 1.0, "동료 머리 위로 포물선을 그린다")
+
+
+func test_magic_flies_in_a_straight_line() -> void:
+	var effects: BattleEffects = EFFECTS.instantiate()
+	add_child_autofree(effects)
+	var goal := Vector2(600, 300)
+	effects.projectile(effects.fireball_texture, Vector2.ZERO, goal, 0.3)
+	var orb: Sprite2D = effects.get_children().filter(func(n: Node) -> bool: return n.texture == effects.fireball_texture)[0]
+	for i: int in 4:
+		await wait_seconds(0.05)
+		assert_almost_eq(orb.position.angle(), goal.angle(), 0.001, "직선에서 벗어나지 않는다")
+	assert_gt(orb.position.x, 60.0)
 
 
 func test_every_hero_weapon_has_a_hit_effect() -> void:

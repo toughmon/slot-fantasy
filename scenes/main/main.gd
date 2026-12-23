@@ -142,12 +142,14 @@ func _on_attack_started(attacker: Combatant, target: Combatant, windup: float, t
 	if not attacker.is_alive() or not _views.has(target):
 		return
 	var to: Vector2 = _views[target].body_position()
+	if HIT_KINDS[character.symbol_id] == &"arcane":
+		to.y -= BattleEffects.MAGIC_AIM
 	_effects.projectile(character.projectile, _views[attacker].muzzle_position(), to, travel, character.projectile_scale, false, _views[target])
 
 
 func _on_skill_cast(caster: Combatant, skill: SkillData, targets: Array[Combatant]) -> void:
 	var view: UnitView = _views[caster]
-	view.attack()
+	view.attack(skill)
 	_effects.banner(view.top_position(), skill.display_name + "!", caster.data.color.lerp(CREAM, 0.45))
 	var points: Array[Vector2] = []
 	for target: Combatant in targets:

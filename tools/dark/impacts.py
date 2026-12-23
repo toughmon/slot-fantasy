@@ -191,7 +191,26 @@ def crush(t, seed):
     return f.done()
 
 
+def tail():
+    """마법이 지나간 빛줄기. 오른쪽 끝이 머리다. 색까지 입혀 저장한다."""
+    w, h = 640, 128
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    u, n = x / w, (y - h / 2) / (h / 2)
+    r = np.random.default_rng(4)
+    hair = cv2.resize(r.random((34, 7)).astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC) * .6 + cv2.resize(r.random((64, 18)).astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC) * .4
+    half = .10 + .62 * u ** 1.5
+    q = np.abs(n + .05 * np.sin(u * 9)) / half
+    body = smooth(1.0, .25, q) * smooth(.0, .85, u) * smooth(1.0, .95, u)
+    a = body * smooth(.30, .62, hair + .55 * u - .35 * q + .10)
+    core = smooth(.55, .05, q) * smooth(.25, .95, u)
+    rgb = np.array([.42, .24, .95]) * (1 - core[..., None]) + np.array([.97, .92, 1.0]) * core[..., None]
+    cv2.imwrite(str(OUT / "magic_tail.png"), np.uint8(np.clip(np.dstack([rgb[..., ::-1], a]), 0, 1) * 255))
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["tail"]:
+        tail()
+        sys.exit()
     for name in sys.argv[1:] or ["cut", "pierce", "arcane", "crush"]:
         for variant, seed in enumerate((11, 23)):
             fs = [globals()[name](i / (FRAMES - 1) * .97, seed) for i in range(FRAMES)]

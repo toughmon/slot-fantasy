@@ -77,7 +77,8 @@ func test_skill_waits_until_monsters_are_in_range() -> void:
 func test_whirl_halves_damage_taken() -> void:
 	_fight()
 	_apply(&"sword", 3)
-	battle.tick(STEP)
+	# 앞선 공격 동작이 끝난 뒤에 나간다.
+	assert_true(_run_until(func() -> bool: return battle.guard_left > 0.0, 1.5))
 	var hero: Combatant = battle.party[0]
 	hero.hp = hero.max_hp
 	battle._damage(hero, 100.0)
@@ -166,3 +167,73 @@ func test_damage_tells_who_hit_and_with_what() -> void:
 	_run_until(func() -> bool: return seen.size() == 3, 20.0)
 	assert_eq(seen.size(), 3, "검, 활, 지팡이가 모두 때린다")
 	assert_eq(seen.values(), [null, null, null], "기본 공격에는 스킬이 없다")
+
+
+func test_nobody_attacks_while_running() -> void:
+	var early: Array[int] = [0]
+	battle.attack_started.connect(func(attacker: Combatant, _t: Combatant, _w: float, _tr: float) -> void:
+		if attacker.is_hero and battle.is_scrolling():
+			early[0] += 1)
+	battle.skill_cast.connect(func(_c: Combatant, _s: SkillData, _t: Array[Combatant]) -> void:
+		if battle.is_scrolling():
+			early[0] += 1)
+	for i: int in 60 * 60:
+		if i % 300 == 0:
+			_apply([&"sword", &"bow", &"staff"][i / 300 % 3], 3)
+		battle.tick(STEP)
+	assert_eq(early[0], 0, "달리는 중에는 공격 동작을 보여 줄 수 없다")
+
+
+func test_each_attack_finishes_before_the_next_starts() -> void:
+	battle.stage = 4
+	var clock: Array[float] = [0.0]
+	var free_at: Dictionary = {}
+	var overlaps: Array[int] = [0]
+	var starts: Array[int] = [0]
+	var begin := func(who: Combatant, busy: float) -> void:
+		starts[0] += 1
+		if clock[0] + 0.001 < free_at.get(who, 0.0):
+			overlaps[0] += 1
+		free_at[who] = clock[0] + busy
+	battle.attack_started.connect(func(who: Combatant, _t: Combatant, windup: float, _tr: float) -> void: begin.call(who, windup))
+	battle.skill_cast.connect(func(who: Combatant, skill: SkillData, _t: Array[Combatant]) -> void:
+		begin.call(who, who.data.attack_windup + (skill.hits - 1) * skill.hit_gap))
+	for i: int in 60 * 60:
+		if i % 120 == 0:
+			_apply([&"sword", &"bow", &"staff"][i / 120 % 3], 2 + i / 120 % 2)
+		battle.tick(STEP)
+		clock[0] += STEP
+	assert_gt(starts[0], 60)
+	assert_eq(overlaps[0], 0, "앞선 동작이 끝나기 전에 새 공격이 시작되면 안 된다")
+
+
+func test_knight_only_swings_when_the_blade_reaches() -> void:
+	var blade: float = (battle.party[0].data as CharacterData).reach
+	var depth: Array[float] = []
+	battle.attack_started.connect(func(attacker: Combatant, target: Combatant, _w: float, _tr: float) -> void:
+		if attacker == battle.party[0]:
+			depth.append(attacker.x + blade - (target.x - (target.data as MonsterData).front)))
+	battle.stage = 4
+	for i: int in 60 * 60:
+		battle.tick(STEP)
+	assert_gt(depth.size(), 20)
+	assert_gt(depth.min(), 50.0, "칼끝이 몸속으로 50px 넘게 들어간다")
+
+
+func test_monsters_close_in_when_the_front_hero_falls() -> void:
+	_fight()
+	for hero: Combatant in battle.party:
+		hero.attack = 0.0
+	var before: float = battle.monsters[0].x
+	battle.party[0].hp = 0.0
+	_run_until(func() -> bool: return false, 2.0)
+	assert_lt(battle.monsters[0].x, before - 150.0, "궁수 앞까지 다가선다")
+	battle.party[0].hp = battle.party[0].max_hp
+	_run_until(func() -> bool: return false, 2.0)
+	assert_almost_eq(battle.monsters[0].x, before, 1.0, "일어나면 물러선다")
+
+
+func test_attack_motions_fit_their_intervals() -> void:
+	for character: CharacterData in data.party:
+		assert_lte(character.attack_time, character.attack_interval, "%s의 동작이 끝까지 보인다" % character.display_name)
+		assert_lt(character.attack_windup, character.attack_time)

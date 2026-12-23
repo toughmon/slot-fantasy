@@ -8,6 +8,7 @@ script = ExtResource("2_5qyc2")
 hp_scale = 0.9
 speed = 450.0
 width = 190.0
+front = 110.0
 id = &"wolf"
 display_name = "그림자 늑대"
 frames = ExtResource("1_xqu5j")

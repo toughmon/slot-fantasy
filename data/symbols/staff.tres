@@ -9,7 +9,7 @@ script = ExtResource("1_hjxke")
 display_name = "화염구"
 target = 1
 power = 3.0
-impact_delay = 0.55
+impact_delay = 0.72
 visual = &"fireball"
 
 [sub_resource type="Resource" id="Resource_2kthh"]
@@ -17,7 +17,7 @@ script = ExtResource("1_hjxke")
 display_name = "메테오"
 target = 3
 power = 12.0
-impact_delay = 0.8
+impact_delay = 0.95
 visual = &"meteor"
 
 [resource]

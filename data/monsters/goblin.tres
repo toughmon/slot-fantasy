@@ -13,5 +13,6 @@ display_name = "고블린"
 frames = ExtResource("1_mqc2j")
 foot = Vector2(187, 261)
 frame_height = 229.0
+attack_time = 0.5
 color = Color(0.8784314, 0.32156864, 0.3019608, 1)
 height = 190.0

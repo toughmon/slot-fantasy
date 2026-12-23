@@ -24,9 +24,12 @@ enum Phase { RUNNING, FIGHTING, WIPED }
 const SCROLL_SPEED: float = 442.0
 const RUN_TIME: float = 0.8
 const WIPE_TIME: float = 2.0
-## 맨 앞 몬스터의 앞쪽 끝이 멈추는 위치
-const FRONT_EDGE_X: float = 1030.0
-const CAST_RANGE_X: float = 1560.0
+## 맨 앞 캐릭터와 맨 앞 몬스터의 몸 앞쪽 사이 거리. 칼끝이 몸속까지 들어가야 한다.
+const MELEE_GAP: float = 245.0
+## 무기가 나간 뒤 다음 공격을 시작할 수 있을 때까지(초)
+const RECOVER_TIME: float = 0.15
+## 전투가 붙으면 앞사람부터 차례로 공격을 시작하는 간격(초)
+const OPENING_GAP: float = 0.16
 const NEAR_RANGE: float = 420.0
 const SPLASH_RANGE: float = 240.0
 
@@ -47,6 +50,8 @@ var rng := RandomNumberGenerator.new()
 
 var _phase_left: float = RUN_TIME
 var _wave_size: int = 1
+## 이번 웨이브의 몬스터와 맞붙었는지. 그 뒤로는 파티가 제자리에서 싸운다.
+var _engaged: bool = false
 var _slam_left: float = 0.0
 var _guard_reduction: float = 0.0
 var _pending: Array[PendingHit] = []
@@ -112,9 +117,7 @@ func skip_to_boss() -> void:
 
 ## 배경이 흐르고 파티가 달리는 중인지
 func is_scrolling() -> bool:
-	if phase == Phase.RUNNING:
-		return true
-	return phase == Phase.FIGHTING and not monsters.is_empty() and not monsters[0].arrived
+	return phase == Phase.RUNNING or phase == Phase.FIGHTING and not _engaged
 
 
 ## 스테이지 진행도 0~1
@@ -155,6 +158,7 @@ func apply_slot_result(result: SlotResult) -> void:
 
 func _spawn_wave() -> void:
 	phase = Phase.FIGHTING
+	_engaged = false
 	var lineup: Array[MonsterData] = _pick_wave()
 	_wave_size = lineup.size()
 	var x: float = spawn_x
@@ -196,24 +200,38 @@ func _pick_wave() -> Array[MonsterData]:
 
 func _move_monsters(delta: float) -> void:
 	var scroll: float = SCROLL_SPEED if is_scrolling() else 0.0
-	var edge: float = FRONT_EDGE_X
+	var front_hero: Combatant = _front_hero()
+	var edge: float = (party[0] if front_hero == null else front_hero).x + MELEE_GAP
 	for monster: Combatant in monsters:
 		var data := monster.data as MonsterData
-		var stop_x: float = edge + data.width / 2.0
+		var stop_x: float = edge + data.front
 		edge += data.width
-		var speed: float = data.speed + scroll
-		monster.x = maxf(stop_x, monster.x - speed * delta)
-		monster.arrived = monster.x <= stop_x
+		# 앞이 비면 다가서고, 쓰러졌던 앞사람이 일어나면 물러선다.
+		monster.x = move_toward(monster.x, stop_x, (data.speed + scroll) * delta)
+		monster.arrived = is_equal_approx(monster.x, stop_x)
+	if not _engaged and not monsters.is_empty() and monsters[0].arrived:
+		_engaged = true
+		for i: int in party.size():
+			party[i].cooldown = maxf(party[i].cooldown, i * OPENING_GAP)
+
+
+## 때리는 쪽에서 몬스터의 몸 앞쪽까지 거리
+func _gap(hero: Combatant, monster: Combatant) -> float:
+	return monster.x - (monster.data as MonsterData).front - hero.x
+
+
+## 달리는 중이거나 앞선 동작이 끝나지 않았으면 새 동작을 시작하지 않는다.
+func _can_act(unit: Combatant) -> bool:
+	return _engaged and unit.is_alive() and unit.busy <= 0.0
 
 
 func _tick_attacks(delta: float) -> void:
 	for hero: Combatant in party:
-		if not hero.is_alive():
-			continue
+		hero.busy = maxf(0.0, hero.busy - delta)
 		hero.cooldown = maxf(0.0, hero.cooldown - delta)
 		var target: Combatant = _front_monster()
 		var data := hero.data as CharacterData
-		if target == null or hero.cooldown > 0.0 or target.x - hero.x > data.attack_range:
+		if target == null or not _can_act(hero) or hero.cooldown > 0.0 or _gap(hero, target) > data.attack_range:
 			continue
 		hero.cooldown = hero.attack_interval
 		var travel: float = 0.0
@@ -221,11 +239,12 @@ func _tick_attacks(delta: float) -> void:
 			travel = (target.x - hero.x) / data.projectile_speed
 		_start_attack(hero, target, travel)
 	for monster: Combatant in monsters:
+		monster.busy = maxf(0.0, monster.busy - delta)
 		if not monster.arrived:
 			continue
 		monster.cooldown = maxf(0.0, monster.cooldown - delta)
 		var target: Combatant = _front_hero()
-		if target == null or monster.cooldown > 0.0:
+		if target == null or not _can_act(monster) or monster.cooldown > 0.0:
 			continue
 		monster.cooldown = monster.attack_interval
 		_start_attack(monster, target, 0.0)
@@ -237,9 +256,10 @@ func _tick_boss(delta: float) -> void:
 		return
 	boss_time_left -= delta
 	_slam_left -= delta
-	if _slam_left <= 0.0:
+	if _slam_left <= 0.0 and boss.busy <= 0.0:
 		_slam_left = game_data.boss_slam_interval
 		boss.cooldown = boss.attack_interval
+		boss.busy = boss.data.attack_windup + RECOVER_TIME
 		boss_slammed.emit(boss)
 		for hero: Combatant in party:
 			if hero.is_alive():
@@ -250,16 +270,17 @@ func _tick_boss(delta: float) -> void:
 
 func _start_attack(attacker: Combatant, target: Combatant, travel: float) -> void:
 	var windup: float = attacker.data.attack_windup
+	attacker.busy = windup + RECOVER_TIME
 	attack_started.emit(attacker, target, windup, travel)
 	_schedule_hit(windup + travel, attacker, target, attacker.attack, null)
 
 
 func _cast_queued_skills() -> void:
 	var front: Combatant = _front_monster()
-	if front == null or front.x > CAST_RANGE_X:
+	if front == null:
 		return
 	for cast: SkillCast in _queued_skills.duplicate():
-		if not cast.caster.is_alive():
+		if not _can_act(cast.caster) or _gap(cast.caster, front) > (cast.caster.data as CharacterData).attack_range:
 			continue
 		_queued_skills.erase(cast)
 		_cast(cast.caster, cast.skill)
@@ -270,6 +291,9 @@ func _cast(caster: Combatant, skill: SkillData) -> void:
 	if skill.guard_time > 0.0:
 		guard_left = skill.guard_time
 		_guard_reduction = skill.guard_reduction
+	# 연타는 마지막 한 발까지 한 동작이고, 기본 공격은 동작이 끝난 뒤에 잇는다.
+	caster.busy = caster.data.attack_windup + (skill.hits - 1) * skill.hit_gap + RECOVER_TIME
+	caster.cooldown = maxf(caster.cooldown, caster.data.attack_time + (skill.hits - 1) * skill.hit_gap)
 	skill_cast.emit(caster, skill, targets)
 	for hit: int in skill.hits:
 		for target: Combatant in targets:
@@ -346,12 +370,14 @@ func _enter_stage(next_stage: int) -> void:
 	_pending.clear()
 	guard_left = 0.0
 	boss_time_left = 0.0
+	_engaged = false
 	phase = Phase.RUNNING
 	_phase_left = RUN_TIME
 	for hero: Combatant in party:
 		var was_down: bool = not hero.is_alive()
 		hero.hp = hero.max_hp
 		hero.cooldown = 0.0
+		hero.busy = 0.0
 		if was_down:
 			revived.emit(hero)
 	stage_changed.emit(stage)

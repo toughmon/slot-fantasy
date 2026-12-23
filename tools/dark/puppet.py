@@ -38,6 +38,17 @@ def carry(a0, b0, a1, b1):
     return shift(*np.subtract(a1, a0)) @ spin(a0, ang)
 
 
+def stretch(a0, b0, a1, b1):
+    """carry와 같지만 길이가 다르면 그 방향으로만 늘인다. 굵기는 그대로다."""
+    d0, d1 = np.subtract(b0, a0), np.subtract(b1, a1)
+    l0, l1 = np.linalg.norm(d0), np.linalg.norm(d1)
+    frame = lambda d, l: np.array([[d[0] / l, -d[1] / l], [d[1] / l, d[0] / l]])
+    m = np.eye(3)
+    m[:2, :2] = frame(d1, l1) @ np.diag([l1 / l0, 1.0]) @ frame(d0, l0).T
+    m[:2, 2] = np.array(a1, float) - m[:2, :2] @ np.array(a0, float)
+    return m
+
+
 def at(m, p):
     return (m @ np.array([p[0], p[1], 1.0]))[:2]
 
@@ -329,8 +340,10 @@ def springs(drive, count, stiff=(120, 85, 60, 45), damp=9.0, gain=1.0, flutter=0
     return out[-n:]
 
 
-def bake(p, name, height, foot, anims):
+def bake(p, name, height, foot, anims, **points):
+    """points: 게임에 알려 줄 지점 (기준 그림 좌표). 발 기준으로 바꿔 저장한다."""
     r = p.art
+    r.extra = {k: [float(v[0] - foot[0]), float(v[1] - foot[1])] for k, v in points.items()}
     r.art_height = height
     for key, (fs, fps, loop, hit) in anims.items():
         r.add(key, fs, fps, loop, hit)

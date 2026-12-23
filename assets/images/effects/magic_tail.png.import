@@ -2,22 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ecrqecegykdl"
-path.s3tc="res://.godot/imported/hero_2.png-3724a15607d8112f5c9619b802e5b7f3.s3tc.ctex"
-path.etc2="res://.godot/imported/hero_2.png-3724a15607d8112f5c9619b802e5b7f3.etc2.ctex"
+uid="uid://dkr0tip8lj5ms"
+path="res://.godot/imported/magic_tail.png-b244b5e255e6a337ec42ba791cc22f0a.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/hero_2.png"
-dest_files=["res://.godot/imported/hero_2.png-3724a15607d8112f5c9619b802e5b7f3.s3tc.ctex", "res://.godot/imported/hero_2.png-3724a15607d8112f5c9619b802e5b7f3.etc2.ctex"]
+source_file="res://assets/images/effects/magic_tail.png"
+dest_files=["res://.godot/imported/magic_tail.png-b244b5e255e6a337ec42ba791cc22f0a.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

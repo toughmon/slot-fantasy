@@ -173,6 +173,7 @@ class Rig:
         out = ROOT / "assets/sprites"
         out.mkdir(parents=True, exist_ok=True)
         info["pages"] = page + 1
+        info.update(getattr(self, "extra", {}))
         for n in range(page + 1):
             here = [q[1:] for q in placed if q[0] == n]
             # 폰에서 압축해 쓰려면 가로세로가 4의 배수여야 한다.

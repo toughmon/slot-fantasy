@@ -7,20 +7,20 @@
 [sub_resource type="Resource" id="Resource_hgf67"]
 script = ExtResource("1_qlxup")
 display_name = "연속 사격"
-power = 2.5
+power = 1.36
 hits = 3
-hit_gap = 0.12
-impact_delay = 0.46
+hit_gap = 0.2333
+impact_delay = 0.8
 visual = &"arrows"
 
 [sub_resource type="Resource" id="Resource_x4cgi"]
 script = ExtResource("1_qlxup")
 display_name = "폭풍 사격"
 target = 4
-power = 4.0
+power = 2.18
 hits = 10
 hit_gap = 0.07
-impact_delay = 0.46
+impact_delay = 0.8
 visual = &"arrows"
 
 [resource]

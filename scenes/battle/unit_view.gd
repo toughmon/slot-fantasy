@@ -107,10 +107,13 @@ func muzzle_position() -> Vector2:
 	return global_position + character.muzzle if character != null else body_position()
 
 
-func attack() -> void:
-	if not _down:
-		_sprite.stop()
-		_sprite.play(&"attack")
+## 연타 스킬은 따로 만든 동작이 있으면 그것을 쓴다.
+func attack(skill: SkillData = null) -> void:
+	if _down:
+		return
+	var volley: bool = skill != null and skill.hits > 1 and _sprite.sprite_frames.has_animation(&"skill")
+	_sprite.stop()
+	_sprite.play(&"skill" if volley else &"attack")
 
 
 ## 때리고 맞는 순간 아주 잠깐 멈춰 무게를 싣는다.
@@ -174,7 +177,7 @@ func _react(delta: float) -> void:
 
 
 func hurt() -> void:
-	if _down or _hurt_wait > 0.0 or _sprite.animation == &"attack" and _sprite.is_playing():
+	if _down or _hurt_wait > 0.0 or _sprite.animation in [&"attack", &"skill"] and _sprite.is_playing():
 		return
 	_hurt_wait = HURT_GAP
 	_sprite.play(&"hurt")

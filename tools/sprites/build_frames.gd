@@ -10,10 +10,30 @@ func _initialize() -> void:
 		for file: String in DirAccess.get_files_at("res://data/" + folder):
 			var path: String = "res://data/%s/%s" % [folder, file]
 			var unit: UnitData = load(path)
+			if unit == null:
+				printerr(path, " 을 읽지 못했습니다")
+				quit(1)
+				return
 			_build(unit)
 			ResourceSaver.save(unit, path)
 			print(unit.display_name, " 완료")
+	_remove_unused_pages()
 	quit()
+
+
+## 시트 장수가 줄었으면 남은 장을 지운다. 새 데이터를 저장한 뒤에 지워야 참조가 끊기지 않는다.
+func _remove_unused_pages() -> void:
+	for file: String in DirAccess.get_files_at("res://assets/sprites"):
+		if file.get_extension() != "json":
+			continue
+		var id: String = file.get_basename()
+		var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites/" + file))
+		var page: int = int(info.get("pages", 1)) + 1
+		while FileAccess.file_exists("res://assets/sprites/%s_%d.png" % [id, page]):
+			for suffix: String in ["", ".import"]:
+				DirAccess.remove_absolute("res://assets/sprites/%s_%d.png%s" % [id, page, suffix])
+			print("안 쓰는 장 지움: ", id, "_", page)
+			page += 1
 
 
 func _build(unit: UnitData) -> void:
@@ -43,3 +63,13 @@ func _build(unit: UnitData) -> void:
 	unit.foot = Vector2(info.foot[0], info.foot[1])
 	unit.frame_height = info.height
 	unit.attack_windup = info.anims.attack.hit / float(info.anims.attack.fps)
+	unit.attack_time = info.anims.attack.frames.size() / float(info.anims.attack.fps)
+	var character := unit as CharacterData
+	if character == null:
+		return
+	# 투사체는 손에 든 무기에서 떠나고, 칼은 실제로 그려진 만큼만 닿는다.
+	var ratio: float = unit.height / unit.frame_height
+	if info.has("muzzle"):
+		character.muzzle = Vector2(info.muzzle[0], info.muzzle[1]) * ratio
+	if info.has("reach"):
+		character.reach = info.reach[0] * ratio
