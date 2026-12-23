@@ -1,13 +1,15 @@
 [gd_resource type="Resource" script_class="MonsterData" format=3]
 
-[ext_resource type="Script" path="res://core/monster_data.gd" id="1_a5s2r"]
-[ext_resource type="Texture2D" path="res://assets/images/monsters/slime.svg" id="2_jhdpf"]
+[ext_resource type="SpriteFrames" path="res://data/sprites/slime.tres" id="1_a5s2r"]
+[ext_resource type="Script" path="res://core/monster_data.gd" id="2_jhdpf"]
 
 [resource]
-script = ExtResource("1_a5s2r")
+script = ExtResource("2_jhdpf")
 speed = 70.0
 id = &"slime"
 display_name = "슬라임"
-texture = ExtResource("2_jhdpf")
+frames = ExtResource("1_a5s2r")
+foot = Vector2(142, 213)
+frame_height = 156.0
 color = Color(0.29803923, 0.7647059, 0.5411765, 1)
-visual_scale = 0.6
+height = 130.0

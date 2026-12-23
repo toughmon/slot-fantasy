@@ -2,13 +2,13 @@
 
 [ext_resource type="Script" path="res://core/skill_data.gd" id="1_q8plb"]
 [ext_resource type="Script" path="res://core/symbol_data.gd" id="2_work3"]
-[ext_resource type="Texture2D" path="res://assets/images/symbols/sword.svg" id="3_yl7gu"]
+[ext_resource type="Texture2D" path="res://assets/images/symbols/sword.png" id="3_yl7gu"]
 
 [sub_resource type="Resource" id="Resource_gp448"]
 script = ExtResource("1_q8plb")
 display_name = "강타"
 power = 6.0
-impact_delay = 0.18
+impact_delay = 0.3
 visual = &"slash"
 
 [sub_resource type="Resource" id="Resource_r8naq"]
@@ -16,7 +16,7 @@ script = ExtResource("1_q8plb")
 display_name = "회전 베기"
 target = 2
 power = 20.0
-impact_delay = 0.3
+impact_delay = 0.38
 guard_time = 5.0
 guard_reduction = 0.5
 visual = &"whirl"

@@ -12,6 +12,10 @@ extends Resource
 @export var waves_per_stage: int = 3
 @export var monsters_per_wave: int = 4
 
+@export_group("보스")
+@export var boss_time_limit: float = 30.0
+@export var boss_slam_interval: float = 8.0
+
 @export_group("몬스터 1스테이지 기준값")
 @export var monster_hp: float = 100.0
 @export var monster_hp_growth: float = 1.12

@@ -2,14 +2,14 @@
 
 [ext_resource type="Script" path="res://core/skill_data.gd" id="1_hjxke"]
 [ext_resource type="Script" path="res://core/symbol_data.gd" id="2_8eplv"]
-[ext_resource type="Texture2D" path="res://assets/images/symbols/staff.svg" id="3_a5s12"]
+[ext_resource type="Texture2D" path="res://assets/images/symbols/staff.png" id="3_a5s12"]
 
 [sub_resource type="Resource" id="Resource_c4vjg"]
 script = ExtResource("1_hjxke")
 display_name = "화염구"
 target = 1
 power = 3.0
-impact_delay = 0.4
+impact_delay = 0.55
 visual = &"fireball"
 
 [sub_resource type="Resource" id="Resource_2kthh"]
@@ -17,7 +17,7 @@ script = ExtResource("1_hjxke")
 display_name = "메테오"
 target = 3
 power = 12.0
-impact_delay = 0.65
+impact_delay = 0.8
 visual = &"meteor"
 
 [resource]

@@ -2,12 +2,12 @@
 
 [ext_resource type="Script" path="res://scenes/ui/hud.gd" id="1"]
 [ext_resource type="Theme" path="res://scenes/ui/game_theme.tres" id="2"]
-[ext_resource type="Texture2D" path="res://assets/images/hud/coin.svg" id="3"]
-[ext_resource type="Texture2D" path="res://assets/images/hud/stone.svg" id="4"]
-[ext_resource type="Texture2D" path="res://assets/images/hud/icon_settings.svg" id="5"]
-[ext_resource type="Texture2D" path="res://assets/images/hud/icon_upgrade.svg" id="6"]
-[ext_resource type="Texture2D" path="res://assets/images/hud/icon_equipment.svg" id="7"]
-[ext_resource type="Texture2D" path="res://assets/images/hud/icon_slot.svg" id="8"]
+[ext_resource type="Texture2D" path="res://assets/images/hud/coin.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/images/hud/stone.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/images/hud/icon_settings.png" id="5"]
+[ext_resource type="Texture2D" path="res://assets/images/hud/icon_upgrade.png" id="6"]
+[ext_resource type="Texture2D" path="res://assets/images/hud/icon_equipment.png" id="7"]
+[ext_resource type="Texture2D" path="res://assets/images/hud/icon_slot.png" id="8"]
 
 [node name="Hud" type="CanvasLayer"]
 layer = 2

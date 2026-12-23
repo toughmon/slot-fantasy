@@ -1,0 +1,43 @@
+extends SceneTree
+## 스프라이트 시트(assets/sprites)를 게임에서 쓰는 SpriteFrames로 바꾸고
+## 캐릭터, 몬스터 데이터의 발 위치와 타격 시점을 맞춘다. 체력 같은 수치는 건드리지 않는다.
+## 실행: godot --headless --path . -s tools/sprites/build_frames.gd
+
+
+func _initialize() -> void:
+	DirAccess.make_dir_recursive_absolute("res://data/sprites")
+	for folder: String in ["characters", "monsters"]:
+		for file: String in DirAccess.get_files_at("res://data/" + folder):
+			var path: String = "res://data/%s/%s" % [folder, file]
+			var unit: UnitData = load(path)
+			_build(unit)
+			ResourceSaver.save(unit, path)
+			print(unit.display_name, " 완료")
+	quit()
+
+
+func _build(unit: UnitData) -> void:
+	var id: String = unit.id
+	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites/%s.json" % id))
+	var sheet: Texture2D = load("res://assets/sprites/%s.png" % id)
+	var size := Vector2(info.size[0], info.size[1])
+	var frames := SpriteFrames.new()
+	frames.remove_animation(&"default")
+	for key: String in info.anims:
+		var anim: Dictionary = info.anims[key]
+		frames.add_animation(key)
+		frames.set_animation_speed(key, anim.fps)
+		frames.set_animation_loop(key, anim.loop)
+		for f: Array in anim.frames:
+			var texture := AtlasTexture.new()
+			texture.atlas = sheet
+			texture.region = Rect2(f[0], f[1], f[2], f[3])
+			texture.margin = Rect2(Vector2(f[4], f[5]), size - Vector2(f[2], f[3]))
+			texture.filter_clip = true
+			frames.add_frame(key, texture)
+	var out: String = "res://data/sprites/%s.tres" % id
+	ResourceSaver.save(frames, out)
+	unit.frames = ResourceLoader.load(out, "", ResourceLoader.CACHE_MODE_REPLACE)
+	unit.foot = Vector2(info.foot[0], info.foot[1])
+	unit.frame_height = info.height
+	unit.attack_windup = info.anims.attack.hit / float(info.anims.attack.fps)

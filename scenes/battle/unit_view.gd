@@ -4,53 +4,61 @@ extends Node2D
 
 const NAVY := Color("1e2a4a")
 const BAR_SIZE := Vector2(96, 14)
+## 연달아 맞을 때 피격 동작을 다시 하기까지(초)
+const HURT_GAP: float = 0.7
 
 var unit: Combatant
 var running: bool = false
 var guarded: bool = false
 
-var _time: float = randf() * 10.0
 var _shown_ratio: float = 1.0
 var _height: float = 0.0
+var _hurt_wait: float = 0.0
+var _down: bool = false
+var _time: float = 0.0
 var _bar_back := StyleBoxFlat.new()
 var _bar_fill := StyleBoxFlat.new()
-var _shadow := StyleBoxFlat.new()
 
-@onready var _pose: Node2D = $Pose
-@onready var _sprite: Sprite2D = $Pose/Sprite
+@onready var _sprite: AnimatedSprite2D = $Sprite
 
 
 func setup(combatant: Combatant) -> void:
 	unit = combatant
 	position.x = unit.x
-	var texture: Texture2D = unit.data.texture
-	_sprite.texture = texture
-	_sprite.scale = Vector2.ONE * unit.data.visual_scale
-	_sprite.offset = Vector2(-texture.get_width() / 2.0, -texture.get_height())
-	_height = texture.get_height() * unit.data.visual_scale
-	for box: StyleBoxFlat in [_bar_back, _bar_fill, _shadow]:
+	_height = unit.data.height
+	_sprite.sprite_frames = unit.data.frames
+	_sprite.offset = -unit.data.foot
+	_sprite.scale = Vector2.ONE * _height / unit.data.frame_height
+	_sprite.play(&"run")
+	# 같은 몬스터가 똑같이 움직이지 않게 시작 프레임을 흩뜨린다.
+	_sprite.frame = randi() % _sprite.sprite_frames.get_frame_count(&"run")
+	for box: StyleBoxFlat in [_bar_back, _bar_fill]:
 		box.set_corner_radius_all(20)
 	_bar_back.bg_color = NAVY
 	_bar_fill.bg_color = unit.data.color
-	_shadow.bg_color = Color(NAVY, 0.35)
-	_shadow.set_corner_radius_all(60)
 
 
 func _process(delta: float) -> void:
 	if unit == null:
 		return
 	_time += delta
+	_hurt_wait -= delta
 	position.x = unit.x
 	_shown_ratio = lerpf(_shown_ratio, unit.hp_ratio(), 1.0 - exp(-14.0 * delta))
-	if unit.is_alive():
-		if running:
-			_sprite.position.y = -absf(sin(_time * 10.0)) * 12.0
-			_sprite.rotation = sin(_time * 10.0) * 0.04
-		else:
-			_sprite.position.y = 0.0
-			_sprite.rotation = lerpf(_sprite.rotation, 0.0, 10.0 * delta)
-		_pose.scale.y = 1.0 + sin(_time * 4.0) * 0.015
+	_update_loop()
 	queue_redraw()
+
+
+## 공격이나 피격 동작이 끝나면 달리기나 대기로 돌아간다.
+func _update_loop() -> void:
+	if _down:
+		return
+	var once: bool = not _sprite.sprite_frames.get_animation_loop(_sprite.animation)
+	if once and _sprite.is_playing() and not running:
+		return
+	var next: StringName = &"run" if running else &"idle"
+	if _sprite.animation != next:
+		_sprite.play(next)
 
 
 ## 몸 가운데의 화면 위치. 투사체와 날아오는 그림의 목표점.
@@ -59,19 +67,25 @@ func body_position() -> Vector2:
 
 
 func top_position() -> Vector2:
-	return global_position + Vector2(0, -_height - 40.0)
+	return global_position + Vector2(0, -_height - 64.0)
 
 
-func lunge(distance: float) -> void:
-	var tween: Tween = create_tween()
-	tween.tween_property(_pose, "position:x", distance, 0.1).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-	tween.tween_property(_pose, "position:x", 0.0, 0.16)
+func muzzle_position() -> Vector2:
+	var character := unit.data as CharacterData
+	return global_position + character.muzzle if character != null else body_position()
 
 
-func jump() -> void:
-	var tween: Tween = create_tween()
-	tween.tween_property(_pose, "position:y", -46.0, 0.14).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-	tween.tween_property(_pose, "position:y", 0.0, 0.14).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+func attack() -> void:
+	if not _down:
+		_sprite.stop()
+		_sprite.play(&"attack")
+
+
+func hurt() -> void:
+	if _down or _hurt_wait > 0.0 or _sprite.animation == &"attack" and _sprite.is_playing():
+		return
+	_hurt_wait = HURT_GAP
+	_sprite.play(&"hurt")
 
 
 func flash(color: Color) -> void:
@@ -79,34 +93,38 @@ func flash(color: Color) -> void:
 	create_tween().tween_property(_sprite, "modulate", Color.WHITE, 0.2)
 
 
-## 몬스터: 튕겨 나가며 사라진다.
+## 몬스터: 쓰러진 뒤 사라진다.
 func vanish() -> void:
 	unit = null
+	_down = true
 	queue_redraw()
-	var tween: Tween = create_tween().set_parallel()
-	tween.tween_property(_pose, "position", Vector2(70, -50), 0.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-	tween.tween_property(_pose, "rotation", 0.7, 0.3)
+	_sprite.play(&"down")
+	var tween: Tween = create_tween()
+	tween.tween_interval(0.55)
 	tween.tween_property(self, "modulate:a", 0.0, 0.3)
-	tween.chain().tween_callback(queue_free)
+	tween.tween_callback(queue_free)
 
 
 ## 캐릭터: 쓰러져 있다가 부활하면 일어난다.
 func set_down(down: bool) -> void:
-	var tween: Tween = create_tween().set_parallel()
-	tween.tween_property(_pose, "rotation", -1.45 if down else 0.0, 0.3)
-	tween.tween_property(_pose, "modulate", Color(0.55, 0.58, 0.7) if down else Color.WHITE, 0.3)
+	_down = down
+	_sprite.play(&"down" if down else &"idle")
 
 
 func _draw() -> void:
 	if unit == null:
 		return
-	draw_style_box(_shadow, Rect2(-55, -9, 110, 20))
-	if guarded and unit.is_alive():
-		var center := Vector2(0, -_height * 0.5)
-		draw_circle(center, _height * 0.62, Color(1.0, 0.957, 0.863, 0.14))
-		draw_arc(center, _height * 0.62, 0.0, TAU, 48, Color(0.949, 0.722, 0.294, 0.8), 4.0, true)
+	# 납작한 타원 그림자
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.16))
+	draw_circle(Vector2.ZERO, clampf(_height * 0.3, 45.0, 170.0), Color(NAVY, 0.35))
+	draw_set_transform(Vector2.ZERO)
 	if not unit.is_alive():
 		return
+	if guarded:
+		var center := Vector2(0, -_height * 0.5)
+		var pulse: float = 0.75 + 0.25 * sin(_time * 6.0)
+		draw_circle(center, _height * 0.62, Color(1.0, 0.957, 0.863, 0.1 * pulse))
+		draw_arc(center, _height * 0.62, 0.0, TAU, 48, Color(0.949, 0.722, 0.294, 0.7 * pulse), 4.0, true)
 	var bar := Rect2(Vector2(-BAR_SIZE.x / 2.0, -_height - 30.0), BAR_SIZE)
 	draw_style_box(_bar_back, bar)
 	var inner: Rect2 = bar.grow(-3.0)

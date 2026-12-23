@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://core/skill_data.gd" id="1_uucql"]
 [ext_resource type="Script" path="res://core/symbol_data.gd" id="2_y3yd7"]
-[ext_resource type="Texture2D" path="res://assets/images/symbols/potion.svg" id="3_5so18"]
+[ext_resource type="Texture2D" path="res://assets/images/symbols/potion.png" id="3_5so18"]
 
 [sub_resource type="Resource" id="Resource_xxg07"]
 script = ExtResource("1_uucql")

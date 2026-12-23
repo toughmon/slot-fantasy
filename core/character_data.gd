@@ -10,5 +10,8 @@ extends UnitData
 ## 투사체 그림. 비어 있으면 근접 공격
 @export var projectile: Texture2D
 @export var projectile_speed: float = 2000.0
+@export var projectile_scale: float = 0.5
+## 투사체가 떠나는 지점 (발 기준)
+@export var muzzle: Vector2 = Vector2(60, -110)
 ## 화면에서 서 있는 가로 위치
 @export var position_x: float = 0.0

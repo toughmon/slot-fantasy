@@ -122,3 +122,27 @@ func test_long_session_never_gets_stuck() -> void:
 		session.tick(STEP)
 	gut.p("20분 진행: 스테이지 %d, 전환 %d회, 코인 %d" % [session.battle.stage, stages[0], session.battle.coins])
 	assert_gt(stages[0], 15)
+
+
+func test_boss_appears_alone_and_fails_when_time_runs_out() -> void:
+	battle.skip_to_boss()
+	_fight()
+	assert_eq(battle.monsters.size(), 1)
+	assert_true((battle.monsters[0].data as MonsterData).is_boss)
+	for hero: Combatant in battle.party:
+		hero.max_hp = 1e9
+		hero.hp = 1e9
+		hero.attack = 0.0
+	var slams: Array[int] = [0]
+	battle.boss_slammed.connect(func(_boss: Combatant) -> void: slams[0] += 1)
+	assert_true(_run_until(func() -> bool: return battle.phase == BattleState.Phase.WIPED, 32.0))
+	assert_eq(slams[0], 3, "30초 동안 8초마다")
+	_run_until(func() -> bool: return battle.stage == 9, 5.0)
+	assert_eq(battle.stage, 9)
+
+
+func test_boss_does_not_appear_in_normal_waves() -> void:
+	battle.stage = 10
+	for i: int in 200:
+		for data: MonsterData in battle._pick_wave():
+			assert_false(data.is_boss)

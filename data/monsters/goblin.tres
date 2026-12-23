@@ -1,14 +1,17 @@
 [gd_resource type="Resource" script_class="MonsterData" format=3]
 
-[ext_resource type="Script" path="res://core/monster_data.gd" id="1_mqc2j"]
-[ext_resource type="Texture2D" path="res://assets/images/monsters/goblin.svg" id="2_03unl"]
+[ext_resource type="SpriteFrames" path="res://data/sprites/goblin.tres" id="1_mqc2j"]
+[ext_resource type="Script" path="res://core/monster_data.gd" id="2_03unl"]
 
 [resource]
-script = ExtResource("1_mqc2j")
+script = ExtResource("2_03unl")
 speed = 120.0
 first_stage = 3
+width = 190.0
 id = &"goblin"
 display_name = "고블린"
-texture = ExtResource("2_03unl")
+frames = ExtResource("1_mqc2j")
+foot = Vector2(187, 261)
+frame_height = 229.0
 color = Color(0.8784314, 0.32156864, 0.3019608, 1)
-visual_scale = 0.6
+height = 190.0

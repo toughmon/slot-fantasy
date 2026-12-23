@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://core/skill_data.gd" id="1_qlxup"]
 [ext_resource type="Script" path="res://core/symbol_data.gd" id="2_mt3t8"]
-[ext_resource type="Texture2D" path="res://assets/images/symbols/bow.svg" id="3_0xwq8"]
+[ext_resource type="Texture2D" path="res://assets/images/symbols/bow.png" id="3_0xwq8"]
 
 [sub_resource type="Resource" id="Resource_hgf67"]
 script = ExtResource("1_qlxup")
@@ -10,7 +10,7 @@ display_name = "연속 사격"
 power = 2.5
 hits = 3
 hit_gap = 0.12
-impact_delay = 0.25
+impact_delay = 0.46
 visual = &"arrows"
 
 [sub_resource type="Resource" id="Resource_x4cgi"]
@@ -20,7 +20,7 @@ target = 4
 power = 4.0
 hits = 10
 hit_gap = 0.07
-impact_delay = 0.25
+impact_delay = 0.46
 visual = &"arrows"
 
 [resource]

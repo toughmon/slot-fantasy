@@ -39,6 +39,10 @@ func show_progress(ratio: float, wave: int, waves: int) -> void:
 	_wave_label.text = "웨이브 %d / %d" % [wave, waves]
 
 
+func show_boss_time(seconds: float) -> void:
+	_wave_label.text = "보스 %d초" % ceili(seconds)
+
+
 func set_coins(amount: int) -> void:
 	_coins = amount
 

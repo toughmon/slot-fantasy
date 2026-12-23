@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="MonsterData" format=3]
+
+[ext_resource type="SpriteFrames" path="res://data/sprites/wolf.tres" id="1_xqu5j"]
+[ext_resource type="Script" path="res://core/monster_data.gd" id="2_5qyc2"]
+
+[resource]
+script = ExtResource("2_5qyc2")
+hp_scale = 0.8
+speed = 220.0
+first_stage = 6
+width = 270.0
+id = &"wolf"
+display_name = "숲 늑대"
+frames = ExtResource("1_xqu5j")
+foot = Vector2(221, 265)
+frame_height = 218.0
+attack_windup = 0.22727272727272727
+color = Color(0.56078434, 0.6392157, 0.76862746, 1)
+height = 175.0

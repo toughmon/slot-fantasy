@@ -5,7 +5,7 @@ extends Node2D
 const SPACING: float = 150.0
 const SPEED: float = 1900.0
 const FADE_DISTANCE: float = 150.0
-const SYMBOL_SCALE: float = 0.55
+const SYMBOL_SCALE: float = 0.6
 const IDLE_ALPHA: float = 0.9
 const GLOW: Shader = preload("res://scenes/slot/symbol_glow.gdshader")
 

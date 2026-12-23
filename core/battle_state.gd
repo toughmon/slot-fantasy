@@ -3,7 +3,8 @@ extends RefCounted
 ## 전투 규칙. 화면은 신호를 듣고 보여주기만 한다.
 
 signal monster_spawned(monster: Combatant)
-signal attack_started(attacker: Combatant, target: Combatant, travel_time: float)
+## 공격 동작 시작. windup초 뒤 무기가 닿거나 투사체가 떠나고, travel초 더 날아가 맞는다.
+signal attack_started(attacker: Combatant, target: Combatant, windup: float, travel: float)
 signal skill_cast(caster: Combatant, skill: SkillData, targets: Array[Combatant])
 signal damaged(target: Combatant, amount: int, from_skill: bool)
 signal healed(target: Combatant, amount: int)
@@ -13,18 +14,19 @@ signal coins_gained(amount: int, source: Combatant)
 signal stones_gained(amount: int)
 signal stage_changed(stage: int)
 signal party_wiped
+## 보스가 파티 전체를 내려친다.
+signal boss_slammed(boss: Combatant)
 
 enum Phase { RUNNING, FIGHTING, WIPED }
 
 const SCROLL_SPEED: float = 420.0
 const RUN_TIME: float = 0.8
 const WIPE_TIME: float = 2.0
-const FRONT_X: float = 860.0
-const MONSTER_GAP: float = 155.0
+## 맨 앞 몬스터의 앞쪽 끝이 멈추는 위치
+const FRONT_EDGE_X: float = 800.0
 const CAST_RANGE_X: float = 1500.0
 const NEAR_RANGE: float = 420.0
-const SPLASH_RANGE: float = 200.0
-const MELEE_TRAVEL: float = 0.14
+const SPLASH_RANGE: float = 240.0
 
 var game_data: GameData
 var party: Array[Combatant] = []
@@ -35,11 +37,15 @@ var wave: int = 1
 var coins: int = 0
 var stones: int = 0
 var guard_left: float = 0.0
+## 보스전 남은 시간. 보스전이 아니면 0
+var boss_time_left: float = 0.0
 ## 몬스터가 등장하는 위치. 화면이 넓으면 화면 쪽에서 늘려 준다.
 var spawn_x: float = 2050.0
 var rng := RandomNumberGenerator.new()
 
 var _phase_left: float = RUN_TIME
+var _wave_size: int = 1
+var _slam_left: float = 0.0
 var _guard_reduction: float = 0.0
 var _pending: Array[PendingHit] = []
 var _queued_skills: Array[SkillCast] = []
@@ -88,10 +94,17 @@ func tick(delta: float) -> void:
 			_move_monsters(delta)
 			_cast_queued_skills()
 			_tick_attacks(delta)
+			_tick_boss(delta)
 		Phase.WIPED:
 			_phase_left -= delta
 			if _phase_left <= 0.0:
 				_enter_stage(maxi(1, stage - 1))
+
+
+## 개발 중 보스전을 바로 확인한다.
+func skip_to_boss() -> void:
+	_enter_stage(game_data.last_stage)
+	wave = game_data.waves_per_stage
 
 
 ## 배경이 흐르고 파티가 달리는 중인지
@@ -106,7 +119,7 @@ func progress() -> float:
 	var per_wave: float = 1.0 / game_data.waves_per_stage
 	var killed: float = 0.0
 	if phase == Phase.FIGHTING:
-		killed = 1.0 - float(monsters.size()) / game_data.monsters_per_wave
+		killed = 1.0 - float(monsters.size()) / _wave_size
 	return (wave - 1 + killed) * per_wave
 
 
@@ -139,12 +152,10 @@ func apply_slot_result(result: SlotResult) -> void:
 
 func _spawn_wave() -> void:
 	phase = Phase.FIGHTING
-	var available: Array[MonsterData] = []
-	for data: MonsterData in game_data.monsters:
-		if stage >= data.first_stage:
-			available.append(data)
-	for i: int in game_data.monsters_per_wave:
-		var data: MonsterData = available[rng.randi_range(0, available.size() - 1)]
+	var lineup: Array[MonsterData] = _pick_wave()
+	_wave_size = lineup.size()
+	var x: float = spawn_x
+	for data: MonsterData in lineup:
 		var monster := Combatant.new()
 		monster.data = data
 		monster.max_hp = game_data.hp_at(stage) * data.hp_scale
@@ -153,17 +164,38 @@ func _spawn_wave() -> void:
 		monster.attack_interval = game_data.monster_attack_interval
 		monster.cooldown = rng.randf_range(0.2, monster.attack_interval)
 		monster.coins = roundi(game_data.coins_at(stage) * data.coin_scale)
-		monster.x = spawn_x + i * MONSTER_GAP
+		monster.x = x + data.width / 2.0
+		x += data.width
 		monsters.append(monster)
 		monster_spawned.emit(monster)
+		if data.is_boss:
+			boss_time_left = game_data.boss_time_limit
+			_slam_left = game_data.boss_slam_interval
+
+
+func _pick_wave() -> Array[MonsterData]:
+	var available: Array[MonsterData] = []
+	var lineup: Array[MonsterData] = []
+	var boss_wave: bool = stage == game_data.last_stage and wave == game_data.waves_per_stage
+	for data: MonsterData in game_data.monsters:
+		if data.is_boss and boss_wave:
+			lineup.append(data)
+			return lineup
+		if not data.is_boss and stage >= data.first_stage:
+			available.append(data)
+	for i: int in game_data.monsters_per_wave:
+		lineup.append(available[rng.randi_range(0, available.size() - 1)])
+	return lineup
 
 
 func _move_monsters(delta: float) -> void:
 	var scroll: float = SCROLL_SPEED if is_scrolling() else 0.0
-	for i: int in monsters.size():
-		var monster: Combatant = monsters[i]
-		var stop_x: float = FRONT_X + i * MONSTER_GAP
-		var speed: float = (monster.data as MonsterData).speed + scroll
+	var edge: float = FRONT_EDGE_X
+	for monster: Combatant in monsters:
+		var data := monster.data as MonsterData
+		var stop_x: float = edge + data.width / 2.0
+		edge += data.width
+		var speed: float = data.speed + scroll
 		monster.x = maxf(stop_x, monster.x - speed * delta)
 		monster.arrived = monster.x <= stop_x
 
@@ -178,7 +210,7 @@ func _tick_attacks(delta: float) -> void:
 		if target == null or hero.cooldown > 0.0 or target.x - hero.x > data.attack_range:
 			continue
 		hero.cooldown = hero.attack_interval
-		var travel: float = MELEE_TRAVEL
+		var travel: float = 0.0
 		if data.projectile != null:
 			travel = (target.x - hero.x) / data.projectile_speed
 		_start_attack(hero, target, travel)
@@ -190,12 +222,30 @@ func _tick_attacks(delta: float) -> void:
 		if target == null or monster.cooldown > 0.0:
 			continue
 		monster.cooldown = monster.attack_interval
-		_start_attack(monster, target, MELEE_TRAVEL)
+		_start_attack(monster, target, 0.0)
+
+
+func _tick_boss(delta: float) -> void:
+	var boss: Combatant = _front_monster()
+	if boss_time_left <= 0.0 or boss == null or not boss.arrived:
+		return
+	boss_time_left -= delta
+	_slam_left -= delta
+	if _slam_left <= 0.0:
+		_slam_left = game_data.boss_slam_interval
+		boss.cooldown = boss.attack_interval
+		boss_slammed.emit(boss)
+		for hero: Combatant in party:
+			if hero.is_alive():
+				_schedule_hit(boss.data.attack_windup, hero, boss.attack, null)
+	if boss_time_left <= 0.0:
+		_wipe()
 
 
 func _start_attack(attacker: Combatant, target: Combatant, travel: float) -> void:
-	attack_started.emit(attacker, target, travel)
-	_schedule_hit(travel, target, attacker.attack, null)
+	var windup: float = attacker.data.attack_windup
+	attack_started.emit(attacker, target, windup, travel)
+	_schedule_hit(windup + travel, target, attacker.attack, null)
 
 
 func _cast_queued_skills() -> void:
@@ -279,6 +329,7 @@ func _wipe() -> void:
 	_phase_left = WIPE_TIME
 	_pending.clear()
 	_queued_skills.clear()
+	boss_time_left = 0.0
 	party_wiped.emit()
 
 
@@ -288,6 +339,7 @@ func _enter_stage(next_stage: int) -> void:
 	monsters.clear()
 	_pending.clear()
 	guard_left = 0.0
+	boss_time_left = 0.0
 	phase = Phase.RUNNING
 	_phase_left = RUN_TIME
 	for hero: Combatant in party:

@@ -1,21 +1,25 @@
 [gd_resource type="Resource" script_class="CharacterData" format=3]
 
-[ext_resource type="Texture2D" path="res://assets/images/effects/arrow.svg" id="1_lq80w"]
-[ext_resource type="Script" path="res://core/character_data.gd" id="2_4305v"]
-[ext_resource type="Texture2D" path="res://assets/images/characters/archer.svg" id="3_8njga"]
+[ext_resource type="SpriteFrames" path="res://data/sprites/archer.tres" id="1_lq80w"]
+[ext_resource type="Texture2D" path="res://assets/images/effects/arrow.png" id="2_4305v"]
+[ext_resource type="Script" path="res://core/character_data.gd" id="3_8njga"]
 
 [resource]
-script = ExtResource("2_4305v")
+script = ExtResource("3_8njga")
 symbol_id = &"bow"
 max_hp = 300.0
 attack = 15.0
 attack_interval = 0.6
 attack_range = 1100.0
-projectile = ExtResource("1_lq80w")
+projectile = ExtResource("2_4305v")
 projectile_speed = 2200.0
-position_x = 440.0
+projectile_scale = 0.6
+muzzle = Vector2(75, -112)
+position_x = 405.0
 id = &"archer"
 display_name = "궁수"
-texture = ExtResource("3_8njga")
+frames = ExtResource("1_lq80w")
+foot = Vector2(183.6, 332)
+frame_height = 332.64
 color = Color(0.23137255, 0.654902, 0.8509804, 1)
-visual_scale = 0.625
+height = 245.0

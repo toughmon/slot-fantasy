@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="MonsterData" format=3]
+
+[ext_resource type="SpriteFrames" path="res://data/sprites/treant.tres" id="1_o7j7n"]
+[ext_resource type="Script" path="res://core/monster_data.gd" id="2_5njoj"]
+
+[resource]
+script = ExtResource("2_5njoj")
+hp_scale = 15.0
+attack_scale = 2.5
+coin_scale = 20.0
+speed = 60.0
+first_stage = 10
+width = 350.0
+is_boss = true
+id = &"treant"
+display_name = "고목 거인"
+frames = ExtResource("1_o7j7n")
+foot = Vector2(344.5, 507.7)
+frame_height = 495.55
+attack_windup = 0.4
+color = Color(0.9490196, 0.72156864, 0.29411766, 1)
+height = 440.0

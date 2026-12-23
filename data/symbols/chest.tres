@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://core/skill_data.gd" id="1_a60wj"]
 [ext_resource type="Script" path="res://core/symbol_data.gd" id="2_oqi2p"]
-[ext_resource type="Texture2D" path="res://assets/images/symbols/chest.svg" id="3_dn6v8"]
+[ext_resource type="Texture2D" path="res://assets/images/symbols/chest.png" id="3_dn6v8"]
 
 [sub_resource type="Resource" id="Resource_k5fcb"]
 script = ExtResource("1_a60wj")
