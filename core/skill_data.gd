@@ -3,12 +3,13 @@ extends Resource
 ## 슬롯이 맞았을 때 나가는 효과 하나. 수치는 data/ 폴더의 .tres에서 조정한다.
 
 enum Kind { DAMAGE, HEAL, COINS, STONES }
-enum Target { FRONT, SPLASH, NEAR, ALL, STRONGEST }
+## REAR는 몬스터가 맨 뒤 캐릭터를 노릴 때만 쓴다.
+enum Target { FRONT, SPLASH, NEAR, ALL, STRONGEST, REAR }
 
 @export var display_name: String = ""
 @export var kind: Kind = Kind.DAMAGE
 @export var target: Target = Target.FRONT
-## DAMAGE: 공격력 배율, HEAL: 최대 체력 비율, COINS: 몬스터 몇 마리분, STONES: 개수
+## DAMAGE: 스킬 공격력 배율, HEAL: 최대 체력 비율, COINS: 몬스터 몇 마리분, STONES: 개수
 @export var power: float = 1.0
 @export var hits: int = 1
 @export var hit_gap: float = 0.08

@@ -5,7 +5,15 @@ extends UnitData
 @export var symbol_id: StringName = &""
 @export var max_hp: float = 100.0
 @export var attack: float = 10.0
+@export var skill_attack: float = 10.0
+@export var defense: float = 10.0
+@export var skill_defense: float = 10.0
 @export var attack_interval: float = 1.0
+@export var attack_speed: float = 1.0
+@export var accuracy: float = 100.0
+@export var evasion: float = 5.0
+@export var crit_chance: float = 0.15
+@export var crit_damage: float = 1.5
 ## 몬스터의 몸 앞쪽까지 이 거리 안이면 공격한다.
 @export var attack_range: float = 250.0
 ## 내려친 순간 칼끝이 나가는 거리 (발 기준). 근접 공격만 쓴다.
@@ -18,5 +26,7 @@ extends UnitData
 @export var muzzle: Vector2 = Vector2(60, -110)
 ## 스킬 동작에서 힘이 모이거나 떠나는 지점 (발 기준)
 @export var skill_point: Vector2 = Vector2(0, -260)
+## 프레임 안에서 머리 꼭대기 가운데 (발 기준). 강화 창의 얼굴 그림을 자를 때 쓴다.
+@export var face: Vector2 = Vector2(0, -280)
 ## 화면에서 서 있는 가로 위치
 @export var position_x: float = 0.0

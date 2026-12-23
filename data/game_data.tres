@@ -11,10 +11,102 @@
 [ext_resource type="Resource" path="res://data/characters/mage.tres" id="9_iwpjk"]
 [ext_resource type="Script" path="res://core/game_data.gd" id="10_e6v3s"]
 [ext_resource type="Resource" path="res://data/slot_table.tres" id="11_53n6h"]
+[ext_resource type="Script" path="res://core/upgrade_data.gd" id="12_upgrd"]
+
+[sub_resource type="Resource" id="Upgrade_attack"]
+script = ExtResource("12_upgrd")
+stat = &"attack"
+display_name = "공격력"
+base_cost = 30
+cost_growth = 1.08
+
+[sub_resource type="Resource" id="Upgrade_skill_attack"]
+script = ExtResource("12_upgrd")
+stat = &"skill_attack"
+display_name = "스킬 공격력"
+gain = 0.06
+base_cost = 15
+cost_growth = 1.08
+
+[sub_resource type="Resource" id="Upgrade_defense"]
+script = ExtResource("12_upgrd")
+stat = &"defense"
+display_name = "방어력"
+gain = 0.08
+base_cost = 15
+cost_growth = 1.08
+
+[sub_resource type="Resource" id="Upgrade_skill_defense"]
+script = ExtResource("12_upgrd")
+stat = &"skill_defense"
+display_name = "스킬 방어력"
+gain = 0.08
+base_cost = 15
+cost_growth = 1.08
+
+[sub_resource type="Resource" id="Upgrade_max_hp"]
+script = ExtResource("12_upgrd")
+stat = &"max_hp"
+display_name = "체력"
+base_cost = 30
+cost_growth = 1.08
+
+[sub_resource type="Resource" id="Upgrade_attack_speed"]
+script = ExtResource("12_upgrd")
+stat = &"attack_speed"
+display_name = "공격 속도"
+currency = 1
+compound = false
+max_level = 10
+cost_step = 1
+percent = true
+
+[sub_resource type="Resource" id="Upgrade_accuracy"]
+script = ExtResource("12_upgrd")
+stat = &"accuracy"
+display_name = "명중"
+currency = 1
+gain = 20.0
+compound = false
+max_level = 10
+cost_step = 1
+
+[sub_resource type="Resource" id="Upgrade_evasion"]
+script = ExtResource("12_upgrd")
+stat = &"evasion"
+display_name = "회피"
+currency = 1
+gain = 6.0
+compound = false
+max_level = 10
+cost_step = 1
+
+[sub_resource type="Resource" id="Upgrade_crit_chance"]
+script = ExtResource("12_upgrd")
+stat = &"crit_chance"
+display_name = "치명타 확률"
+currency = 1
+gain = 0.03
+compound = false
+max_level = 10
+cost_step = 1
+percent = true
+
+[sub_resource type="Resource" id="Upgrade_crit_damage"]
+script = ExtResource("12_upgrd")
+stat = &"crit_damage"
+display_name = "치명타 피해"
+currency = 1
+gain = 0.2
+compound = false
+max_level = 10
+cost_step = 1
+percent = true
 
 [resource]
 script = ExtResource("10_e6v3s")
 party = Array[ExtResource("6_c7j1l")]([ExtResource("7_ux8ld"), ExtResource("8_l84in"), ExtResource("9_iwpjk")])
 monsters = Array[ExtResource("1_2ewf2")]([ExtResource("4_cog1c"), ExtResource("3_2ewf2"), ExtResource("4_vy2p8"), ExtResource("5_1diyi")])
 slot_table = ExtResource("11_53n6h")
+upgrades = Array[ExtResource("12_upgrd")]([SubResource("Upgrade_attack"), SubResource("Upgrade_skill_attack"), SubResource("Upgrade_defense"), SubResource("Upgrade_skill_defense"), SubResource("Upgrade_max_hp"), SubResource("Upgrade_attack_speed"), SubResource("Upgrade_accuracy"), SubResource("Upgrade_evasion"), SubResource("Upgrade_crit_chance"), SubResource("Upgrade_crit_damage")])
 chapter_name = "속삭이는 숲"

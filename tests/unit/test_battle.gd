@@ -54,14 +54,17 @@ func test_meteor_hits_every_monster() -> void:
 	for monster: Combatant in battle.monsters:
 		monster.max_hp = 100000.0
 		monster.hp = 100000.0
+		monster.skill_defense = 60.0
+	var mage: Combatant = battle.party[2]
+	mage.crit_chance = 0.0
 	var hit: Dictionary = {}
-	battle.damaged.connect(func(target: Combatant, amount: int, _attacker: Combatant, skill: SkillData) -> void:
+	battle.damaged.connect(func(target: Combatant, amount: int, _attacker: Combatant, skill: SkillData, _critical: bool) -> void:
 		if skill != null:
 			hit[target] = hit.get(target, 0) + amount)
 	_apply(&"staff", 3)
-	_run_until(func() -> bool: return hit.size() == 4 and hit.values().min() >= 35 * 12, 6.0)
+	_run_until(func() -> bool: return hit.size() == 4 and hit.values().min() >= 360, 6.0)
 	assert_eq(hit.size(), 4)
-	assert_eq(hit.values(), [420, 420, 420, 420], "네 번 쓸고 가며 공격력의 12배를 나눠 준다")
+	assert_eq(hit.values(), [360, 360, 360, 360], "스킬 공격력 60, 스킬 방어력 60이면 절반씩, 3배로 네 번")
 
 
 func test_sweeping_skills_hit_from_left_to_right() -> void:
@@ -77,7 +80,7 @@ func test_sweeping_skills_hit_from_left_to_right() -> void:
 			clock[0] = 0.0
 			for target: Combatant in targets:
 				where[target] = target.x
-		var land := func(target: Combatant, _a: int, _by: Combatant, skill: SkillData) -> void:
+		var land := func(target: Combatant, _a: int, _by: Combatant, skill: SkillData, _critical: bool) -> void:
 			if skill != null and not first.has(target):
 				first[target] = clock[0]
 		battle.skill_cast.connect(cast)
@@ -166,7 +169,7 @@ func test_boss_appears_alone_and_fails_when_time_runs_out() -> void:
 		hero.hp = 1e9
 		hero.attack = 0.0
 	var slams: Array[int] = [0]
-	battle.boss_slammed.connect(func(_boss: Combatant) -> void: slams[0] += 1)
+	battle.monster_cast.connect(func(_boss: Combatant, _s: SkillData, _t: Array[Combatant]) -> void: slams[0] += 1)
 	assert_true(_run_until(func() -> bool: return battle.phase == BattleState.Phase.WIPED, 32.0))
 	assert_eq(slams[0], 3, "30초 동안 8초마다")
 	_run_until(func() -> bool: return battle.stage == 9, 5.0)
@@ -192,7 +195,7 @@ func test_ogre_appears_at_most_once_per_wave() -> void:
 
 func test_damage_tells_who_hit_and_with_what() -> void:
 	var seen: Dictionary = {}
-	battle.damaged.connect(func(target: Combatant, _amount: int, attacker: Combatant, skill: SkillData) -> void:
+	battle.damaged.connect(func(target: Combatant, _amount: int, attacker: Combatant, skill: SkillData, _critical: bool) -> void:
 		if not target.is_hero:
 			seen[(attacker.data as CharacterData).symbol_id] = skill)
 	_run_until(func() -> bool: return seen.size() == 3, 20.0)

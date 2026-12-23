@@ -7,15 +7,22 @@
 [resource]
 script = ExtResource("3_8njga")
 symbol_id = &"bow"
-max_hp = 300.0
+max_hp = 320.0
 attack = 28.0
+skill_attack = 39.0
+defense = 12.0
+skill_defense = 12.0
 attack_interval = 1.1
+accuracy = 120.0
+evasion = 15.0
+crit_chance = 0.25
 attack_range = 1300.0
 projectile = ExtResource("2_4305v")
 projectile_speed = 2200.0
 projectile_scale = 0.42
 muzzle = Vector2(97.73958, -235.38383)
 skill_point = Vector2(44.657784, -294.24316)
+face = Vector2(14, -278)
 position_x = 505.0
 id = &"archer"
 display_name = "궁수"

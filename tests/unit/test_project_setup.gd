@@ -20,8 +20,13 @@ func test_main_scene_instantiates() -> void:
 	var path: String = ProjectSettings.get_setting("application/run/main_scene")
 	var scene: PackedScene = load(path)
 	assert_not_null(scene)
-	var main: Node = add_child_autofree(scene.instantiate())
+	var main: Node = scene.instantiate()
+	# 실제로 저장해 둔 진행 상황을 건드리지 않는다.
+	main.save_path = "user://test_main_save.cfg"
+	add_child(main)
 	assert_true(main.is_inside_tree())
+	main.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_main_save.cfg"))
 
 
 func test_hud_avoids_camera_cutout() -> void:

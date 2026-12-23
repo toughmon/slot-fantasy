@@ -6,8 +6,11 @@ signal monster_spawned(monster: Combatant)
 ## 공격 동작 시작. windup초 뒤 무기가 닿거나 투사체가 떠나고, travel초 더 날아가 맞는다.
 signal attack_started(attacker: Combatant, target: Combatant, windup: float, travel: float)
 signal skill_cast(caster: Combatant, skill: SkillData, targets: Array[Combatant])
+## 몬스터가 스킬을 쓴다. 공격 동작이 끝나고 skill.impact_delay초 뒤에 맞는다.
+signal monster_cast(monster: Combatant, skill: SkillData, targets: Array[Combatant])
 ## attacker는 때린 쪽, skill은 기본 공격이면 null
-signal damaged(target: Combatant, amount: int, attacker: Combatant, skill: SkillData)
+signal damaged(target: Combatant, amount: int, attacker: Combatant, skill: SkillData, critical: bool)
+signal dodged(target: Combatant, attacker: Combatant)
 signal healed(target: Combatant, amount: int)
 signal died(unit: Combatant)
 signal revived(unit: Combatant)
@@ -15,8 +18,6 @@ signal coins_gained(amount: int, source: Combatant)
 signal stones_gained(amount: int)
 signal stage_changed(stage: int)
 signal party_wiped
-## 보스가 파티 전체를 내려친다.
-signal boss_slammed(boss: Combatant)
 
 enum Phase { RUNNING, FIGHTING, WIPED }
 
@@ -53,6 +54,8 @@ var _wave_size: int = 1
 ## 이번 웨이브의 몬스터와 맞붙었는지. 그 뒤로는 파티가 제자리에서 싸운다.
 var _engaged: bool = false
 var _slam_left: float = 0.0
+## 개발용으로 보스전에 건너뛰기 전의 스테이지. 건너뛰지 않았으면 0
+var _skipped_from: int = 0
 var _guard_reduction: float = 0.0
 var _pending: Array[PendingHit] = []
 var _queued_skills: Array[SkillCast] = []
@@ -63,7 +66,6 @@ class PendingHit:
 	var left: float
 	var attacker: Combatant
 	var target: Combatant
-	var amount: float
 	var skill: SkillData
 
 
@@ -85,7 +87,15 @@ func _init(data: GameData, random_seed: int = -1) -> void:
 		hero.max_hp = character.max_hp
 		hero.hp = character.max_hp
 		hero.attack = character.attack
+		hero.skill_attack = character.skill_attack
+		hero.defense = character.defense
+		hero.skill_defense = character.skill_defense
 		hero.attack_interval = character.attack_interval
+		hero.attack_speed = character.attack_speed
+		hero.accuracy = character.accuracy
+		hero.evasion = character.evasion
+		hero.crit_chance = character.crit_chance
+		hero.crit_damage = character.crit_damage
 		hero.x = character.position_x
 		party.append(hero)
 
@@ -109,8 +119,19 @@ func tick(delta: float) -> void:
 				_enter_stage(maxi(1, stage - 1))
 
 
+## 저장된 스테이지에서 시작한다.
+func start_at(saved_stage: int) -> void:
+	_enter_stage(clampi(saved_stage, 1, game_data.last_stage))
+
+
+## 개발용으로 건너뛴 스테이지는 저장하지 않는다.
+func stage_to_save() -> int:
+	return stage if _skipped_from == 0 else _skipped_from
+
+
 ## 개발 중 보스전을 바로 확인한다.
 func skip_to_boss() -> void:
+	_skipped_from = stage_to_save()
 	_enter_stage(game_data.last_stage)
 	wave = game_data.waves_per_stage
 
@@ -168,6 +189,11 @@ func _spawn_wave() -> void:
 		monster.max_hp = game_data.hp_at(stage) * data.hp_scale
 		monster.hp = monster.max_hp
 		monster.attack = game_data.attack_at(stage) * data.attack_scale
+		monster.skill_attack = monster.attack
+		monster.defense = game_data.defense_at(stage) * data.defense_scale
+		monster.skill_defense = game_data.defense_at(stage) * data.skill_defense_scale
+		monster.accuracy = game_data.monster_accuracy
+		monster.evasion = data.evasion
 		monster.attack_interval = game_data.monster_attack_interval
 		monster.cooldown = rng.randf_range(0.2, monster.attack_interval)
 		monster.coins = roundi(game_data.coins_at(stage) * data.coin_scale)
@@ -233,7 +259,7 @@ func _tick_attacks(delta: float) -> void:
 		var data := hero.data as CharacterData
 		if target == null or not _can_act(hero) or hero.cooldown > 0.0 or _gap(hero, target) > data.attack_range:
 			continue
-		hero.cooldown = hero.attack_interval
+		hero.cooldown = hero.attack_interval / hero.attack_speed
 		var travel: float = 0.0
 		if data.projectile != null:
 			travel = (target.x - hero.x) / data.projectile_speed
@@ -247,7 +273,12 @@ func _tick_attacks(delta: float) -> void:
 		if target == null or not _can_act(monster) or monster.cooldown > 0.0:
 			continue
 		monster.cooldown = monster.attack_interval
-		_start_attack(monster, target, 0.0)
+		monster.swings += 1
+		var data := monster.data as MonsterData
+		if data.skill_every > 0 and monster.swings % data.skill_every == 0:
+			_cast_monster_skill(monster)
+		else:
+			_start_attack(monster, target, 0.0)
 
 
 func _tick_boss(delta: float) -> void:
@@ -259,20 +290,27 @@ func _tick_boss(delta: float) -> void:
 	if _slam_left <= 0.0 and boss.busy <= 0.0:
 		_slam_left = game_data.boss_slam_interval
 		boss.cooldown = boss.attack_interval
-		boss.busy = boss.data.attack_windup + RECOVER_TIME
-		boss_slammed.emit(boss)
-		for hero: Combatant in party:
-			if hero.is_alive():
-				_schedule_hit(boss.data.attack_windup, boss, hero, boss.attack, null)
+		_cast_monster_skill(boss)
 	if boss_time_left <= 0.0:
 		_wipe()
 
 
 func _start_attack(attacker: Combatant, target: Combatant, travel: float) -> void:
-	var windup: float = attacker.data.attack_windup
+	var windup: float = attacker.data.attack_windup / attacker.attack_speed
 	attacker.busy = windup + RECOVER_TIME
 	attack_started.emit(attacker, target, windup, travel)
-	_schedule_hit(windup + travel, attacker, target, attacker.attack, null)
+	_schedule_hit(windup + travel, attacker, target, null)
+
+
+func _cast_monster_skill(monster: Combatant) -> void:
+	var skill: SkillData = (monster.data as MonsterData).skill
+	var targets: Array[Combatant] = party.filter(func(hero: Combatant) -> bool: return hero.is_alive())
+	if skill.target == SkillData.Target.REAR:
+		targets = targets.slice(-1)
+	monster.busy = monster.data.attack_windup + RECOVER_TIME
+	monster_cast.emit(monster, skill, targets)
+	for hero: Combatant in targets:
+		_schedule_hit(monster.data.attack_windup + skill.impact_delay, monster, hero, skill)
 
 
 func _cast_queued_skills() -> void:
@@ -297,7 +335,7 @@ func _cast(caster: Combatant, skill: SkillData) -> void:
 	skill_cast.emit(caster, skill, targets)
 	for hit: int in skill.hits:
 		for target: Combatant in targets:
-			_schedule_hit(skill.hit_time(hit, target.x - targets[0].x), caster, target, caster.attack * skill.power, skill)
+			_schedule_hit(skill.hit_time(hit, target.x - targets[0].x), caster, target, skill)
 
 
 func targets_for(target: SkillData.Target) -> Array[Combatant]:
@@ -323,14 +361,14 @@ func targets_for(target: SkillData.Target) -> Array[Combatant]:
 	return found
 
 
-func _damage(target: Combatant, amount: float, attacker: Combatant = null, skill: SkillData = null) -> void:
+func _damage(target: Combatant, amount: float, attacker: Combatant = null, skill: SkillData = null, critical: bool = false) -> void:
 	if not target.is_alive():
 		return
 	if target.is_hero and guard_left > 0.0:
 		amount *= 1.0 - _guard_reduction
 	var dealt: int = maxi(1, roundi(amount))
 	target.hp = maxf(0.0, target.hp - dealt)
-	damaged.emit(target, dealt, attacker, skill)
+	damaged.emit(target, dealt, attacker, skill, critical)
 	if target.is_alive():
 		return
 	died.emit(target)
@@ -413,12 +451,11 @@ func front_hero() -> Combatant:
 	return null
 
 
-func _schedule_hit(delay: float, attacker: Combatant, target: Combatant, amount: float, skill: SkillData) -> void:
+func _schedule_hit(delay: float, attacker: Combatant, target: Combatant, skill: SkillData) -> void:
 	var hit := PendingHit.new()
 	hit.left = delay
 	hit.attacker = attacker
 	hit.target = target
-	hit.amount = amount
 	hit.skill = skill
 	_pending.append(hit)
 
@@ -440,4 +477,12 @@ func _land_hit(hit: PendingHit) -> void:
 		var next: Array[Combatant] = targets_for(hit.skill.target)
 		if not next.is_empty():
 			target = next[0]
-	_damage(target, hit.amount, hit.attacker, hit.skill)
+	if not target.is_alive():
+		return
+	# 스킬은 빗나가지 않는다. 슬롯이 맞았는데 헛치면 허탈하다.
+	if hit.skill == null and rng.randf() < target.dodge_chance(hit.attacker):
+		dodged.emit(target, hit.attacker)
+		return
+	var critical: bool = rng.randf() < hit.attacker.crit_chance
+	var amount: float = hit.attacker.damage_to(target, hit.skill)
+	_damage(target, amount * (hit.attacker.crit_damage if critical else 1.0), hit.attacker, hit.skill, critical)

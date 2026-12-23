@@ -10,7 +10,9 @@
 [ext_resource type="Texture2D" path="res://assets/images/hud/button_upgrade.png" id="8"]
 [ext_resource type="Texture2D" path="res://assets/images/hud/button_equipment.png" id="9"]
 [ext_resource type="Texture2D" path="res://assets/images/hud/button_slot.png" id="10"]
+[ext_resource type="Texture2D" path="res://assets/images/hud/gem_full.png" id="11"]
 [ext_resource type="PackedScene" path="res://scenes/ui/settings_panel.tscn" id="20"]
+[ext_resource type="PackedScene" path="res://scenes/ui/upgrade_panel.tscn" id="21"]
 
 [sub_resource type="Gradient" id="line"]
 offsets = PackedFloat32Array(0, 0.5, 1)
@@ -199,6 +201,19 @@ texture_normal = ExtResource("8")
 ignore_texture_size = true
 stretch_mode = 0
 
+[node name="UpgradeMark" type="TextureRect" parent="Root/Upgrade"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+offset_left = 90.0
+offset_top = -6.0
+offset_right = 130.0
+offset_bottom = 34.0
+texture = ExtResource("11")
+expand_mode = 1
+stretch_mode = 5
+mouse_filter = 2
+
 [node name="Equipment" type="TextureButton" parent="Root"]
 layout_mode = 1
 anchor_left = 1.0
@@ -226,6 +241,9 @@ offset_bottom = -16.0
 texture_normal = ExtResource("10")
 ignore_texture_size = true
 stretch_mode = 0
+
+[node name="UpgradePanel" parent="." instance=ExtResource("21")]
+visible = false
 
 [node name="SettingsPanel" parent="." instance=ExtResource("20")]
 visible = false

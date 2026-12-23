@@ -13,6 +13,7 @@ const PHONE_MARGIN: float = 28.0
 var _coins: int = 0
 var _shown_coins: float = 0.0
 var _progress: float = 0.0
+var _growth: Growth
 
 @onready var _coin_icon: TextureRect = %CoinIcon
 @onready var _coin_label: Label = %CoinLabel
@@ -21,11 +22,14 @@ var _progress: float = 0.0
 @onready var _stage_label: Label = %StageLabel
 @onready var _wave_label: Label = %WaveLabel
 @onready var _progress_bar: ProgressBar = %StageProgress
+@onready var _upgrade_mark: TextureRect = %UpgradeMark
+@onready var _upgrade_panel: UpgradePanel = $UpgradePanel
 
 
 func _ready() -> void:
 	$Root/Settings.pressed.connect(($SettingsPanel as SettingsPanel).open)
-	for button: TextureButton in [$Root/Upgrade, $Root/Equipment, $Root/Slot]:
+	$Root/Upgrade.pressed.connect(_upgrade_panel.open)
+	for button: TextureButton in [$Root/Equipment, $Root/Slot]:
 		button.pressed.connect(unfinished_pressed.emit)
 		button.pressed.connect(Sound.play.bind(&"click"))
 	for button: TextureButton in [$Root/Settings, $Root/Upgrade, $Root/Equipment, $Root/Slot]:
@@ -38,12 +42,21 @@ func _ready() -> void:
 		_avoid_cutout()
 
 
+func setup(session: GameSession) -> void:
+	_growth = session.growth
+	_upgrade_panel.setup(session)
+	_coins = session.battle.coins
+	_shown_coins = _coins
+	set_stones(session.battle.stones)
+
+
 ## 카메라 구멍과 둥근 모서리를 피해 화면 요소를 안쪽으로 들인다.
 func _avoid_cutout() -> void:
 	var margin: float = side_margin(DisplayServer.window_get_size(), DisplayServer.get_display_safe_area(), get_viewport().get_visible_rect().size.x)
 	var root: Control = $Root
 	root.offset_left = margin
 	root.offset_right = -margin
+	_upgrade_panel.offset_right = -margin
 
 
 ## 가운데 표시가 슬롯과 어긋나지 않게 양쪽을 똑같이 들인다.
@@ -76,10 +89,18 @@ func show_boss_time(seconds: float) -> void:
 
 func set_coins(amount: int) -> void:
 	_coins = amount
+	_refresh_upgrades()
 
 
 func set_stones(amount: int) -> void:
 	_stone_label.text = with_commas(amount)
+	_refresh_upgrades()
+
+
+## 살 수 있는 강화가 있으면 강화 버튼에 보석을 띄운다.
+func _refresh_upgrades() -> void:
+	_upgrade_mark.visible = _growth.can_buy_any()
+	_upgrade_panel.refresh()
 
 
 func coin_position() -> Vector2:
@@ -88,6 +109,10 @@ func coin_position() -> Vector2:
 
 func stone_position() -> Vector2:
 	return _stone_icon.get_global_rect().get_center()
+
+
+static func stat_text(upgrade: UpgradeData, value: float) -> String:
+	return "%d%%" % roundi(value * 100.0) if upgrade.percent else with_commas(roundi(value))
 
 
 static func with_commas(value: int) -> String:

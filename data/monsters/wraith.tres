@@ -2,15 +2,28 @@
 
 [ext_resource type="SpriteFrames" path="res://data/sprites/wraith.tres" id="1_38ar7"]
 [ext_resource type="Script" path="res://core/monster_data.gd" id="1_h1tco"]
+[ext_resource type="Script" path="res://core/skill_data.gd" id="9_skill"]
+
+[sub_resource type="Resource" id="Resource_skill"]
+script = ExtResource("9_skill")
+display_name = "혼백 던지기"
+target = 5
+power = 3.3
+impact_delay = 0.35
 
 [resource]
 script = ExtResource("1_h1tco")
 attack_scale = 1.1
 coin_scale = 1.1
+defense_scale = 0.5
+skill_defense_scale = 1.5
+evasion = 20.0
 speed = 340.0
 first_stage = 2
 width = 190.0
 front = 90.0
+skill = SubResource("Resource_skill")
+skill_every = 3
 id = &"wraith"
 display_name = "망령 늑대"
 frames = ExtResource("1_38ar7")

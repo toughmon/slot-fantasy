@@ -20,6 +20,8 @@ const FLASH: Shader = preload("res://scenes/battle/flash.gdshader")
 const PUSH_SPRING: float = 21.0
 ## 이 키의 몬스터를 기준으로 클수록 덜 밀린다.
 const PUSH_HEIGHT: float = 190.0
+## 공격을 피할 때 물러서는 거리(px)
+const DODGE_STEP: float = 34.0
 
 var unit: Combatant
 var running: bool = false
@@ -116,13 +118,13 @@ func skill_position() -> Vector2:
 	return global_position + (unit.data as CharacterData).skill_point
 
 
-## 연타 스킬은 따로 만든 동작이 있으면 그것을 쓴다.
-func attack(skill: SkillData = null) -> void:
+## 연타 스킬은 따로 만든 동작이 있으면 그것을 쓴다. speed는 동작의 빠르기
+func attack(skill: SkillData = null, speed: float = 1.0) -> void:
 	if _down:
 		return
 	var volley: bool = skill != null and skill.hits > 1 and _sprite.sprite_frames.has_animation(&"skill")
 	_sprite.stop()
-	_sprite.play(&"skill" if volley else &"attack")
+	_sprite.play(&"skill" if volley else &"attack", speed)
 
 
 ## 때리고 맞는 순간 아주 잠깐 멈춰 무게를 싣는다.
@@ -145,6 +147,11 @@ func struck(strength: float, color: Color) -> void:
 	_flash_tween = create_tween()
 	_flash_tween.tween_method(_set_flash, peak, peak * 0.85, 0.05)
 	_flash_tween.tween_method(_set_flash, peak * 0.55, 0.0, 0.14)
+
+
+## 공격을 피하며 뒤로 살짝 물러선다.
+func dodge() -> void:
+	_push_speed += (-DODGE_STEP if unit.is_hero else DODGE_STEP) * PUSH_SPRING * exp(1.0)
 
 
 ## 화살이 잠시 박혀 있다가 사라진다.

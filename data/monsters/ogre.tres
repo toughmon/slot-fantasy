@@ -2,17 +2,30 @@
 
 [ext_resource type="Script" path="res://core/monster_data.gd" id="1_e1m1w"]
 [ext_resource type="SpriteFrames" path="res://data/sprites/ogre.tres" id="1_xi5ur"]
+[ext_resource type="Script" path="res://core/skill_data.gd" id="9_skill"]
+
+[sub_resource type="Resource" id="Resource_skill"]
+script = ExtResource("9_skill")
+display_name = "땅 울리기"
+target = 3
+power = 2.6
+impact_delay = 0.0
 
 [resource]
 script = ExtResource("1_e1m1w")
 hp_scale = 2.4
 attack_scale = 1.6
 coin_scale = 2.4
+defense_scale = 0.4
+skill_defense_scale = 2.1
+evasion = 5.0
 speed = 99.0
 first_stage = 3
 width = 320.0
 front = 130.0
 max_per_wave = 1
+skill = SubResource("Resource_skill")
+skill_every = 4
 id = &"ogre"
 display_name = "오우거"
 frames = ExtResource("1_xi5ur")

@@ -6,9 +6,14 @@ const CREAM := Color("e8dcc2")
 const GOLD := Color("e3a95a")
 const HEAL_GREEN := Color("a9c79a")
 const HURT_RED := Color("d4573d")
+const CRITICAL := Color("ff8a3d")
+const DODGE_BLUE := Color("a9c7e0")
+## 몬스터가 쓰는 스킬의 이름과 피해 숫자
+const CURSE_PURPLE := Color("bd96ee")
 ## 어두운 그림이라 1보다 큰 값으로 붉게 번쩍이게 한다.
 const HURT_FLASH := Color(2.4, 1.0, 0.85)
 const HEAL_FLASH := Color(1.5, 1.9, 1.4)
+const UPGRADE_FLASH := Color(1.9, 1.6, 1.0)
 ## 캐릭터의 무기(슬롯 그림)별 타격 이펙트
 const HIT_KINDS: Dictionary[StringName, StringName] = {&"sword": &"cut", &"bow": &"pierce", &"staff": &"arcane"}
 ## 발이 닿는 높이 (화면 높이 대비)
@@ -26,14 +31,23 @@ const CHARGE_TIME: float = 0.48
 const SKILL_HITS: Dictionary[StringName, StringName] = {&"wave": &"heavy_hit", &"fire_rain": &"fire_hit", &"arrow_rain": &"arrow_hit"}
 const WEAPON_HITS: Dictionary[StringName, StringName] = {&"cut": &"sword_hit", &"pierce": &"arrow_hit", &"arcane": &"magic_hit"}
 
+## 강화한 뒤 저장하기까지 모아 두는 시간(초). 누르고 있는 동안 매번 쓰지 않는다.
+const SAVE_GAP: float = 1.0
+## 누르고 있을 때 머리 위 글자가 겹치지 않게 띄우는 간격(초)
+const UPGRADE_TEXT_GAP: float = 0.3
+
 @export var game_data: GameData
 
 var session: GameSession
+var save_path: String = SaveFile.PATH
 
 var _views: Dictionary[Combatant, UnitView] = {}
 var _shake: float = 0.0
 var _shown_stage: int = 1
 var _dim_tween: Tween
+var _unsaved: bool = false
+var _save_wait: float = 0.0
+var _upgrade_text_wait: float = 0.0
 
 @onready var _background: ScrollingBackground = $World/Background
 @onready var _world: Node2D = $World
@@ -50,21 +64,24 @@ var _dim_tween: Tween
 
 func _ready() -> void:
 	session = GameSession.new(game_data)
+	SaveFile.restore(session, save_path)
 	var battle: BattleState = session.battle
 	battle.monster_spawned.connect(_on_monster_spawned)
 	battle.attack_started.connect(_on_attack_started)
 	battle.skill_cast.connect(_on_skill_cast)
 	battle.damaged.connect(_on_damaged)
+	battle.dodged.connect(_on_dodged)
 	battle.healed.connect(_on_healed)
 	battle.died.connect(_on_died)
 	battle.revived.connect(func(unit: Combatant) -> void: _views[unit].set_down(false))
 	battle.coins_gained.connect(_on_coins_gained)
 	battle.stones_gained.connect(_on_stones_gained)
 	battle.stage_changed.connect(_on_stage_changed)
-	battle.boss_slammed.connect(_on_boss_slammed)
+	battle.monster_cast.connect(_on_monster_cast)
 	battle.party_wiped.connect(func() -> void:
 		Sound.play(&"wipe")
 		_effects.banner(_center(), "전멸! 이전 스테이지로 돌아갑니다", HURT_RED))
+	session.growth.upgraded.connect(_on_upgraded)
 	session.slot.effect_triggered.connect(_on_slot_effect)
 	_hud.unfinished_pressed.connect(func() -> void: _effects.banner(_center(), "준비 중입니다", CREAM))
 	_slot.symbol_launched.connect(_on_symbol_launched)
@@ -74,6 +91,8 @@ func _ready() -> void:
 	for i: int in range(battle.party.size() - 1, -1, -1):
 		_add_unit(battle.party[i])
 	_slot.setup(session.slot)
+	_hud.setup(session)
+	_shown_stage = battle.stage
 	_hud.show_stage(battle.stage)
 	Sound.music(&"forest")
 	get_viewport().size_changed.connect(_layout)
@@ -92,8 +111,26 @@ func _process(delta: float) -> void:
 	_hud.show_progress(battle.progress())
 	if battle.boss_time_left > 0.0:
 		_hud.show_boss_time(battle.boss_time_left)
+	_upgrade_text_wait -= delta
+	_save_wait -= delta
+	if _unsaved and _save_wait <= 0.0:
+		_save()
 	_shake = move_toward(_shake, 0.0, 60.0 * delta)
 	_world.position = Vector2(randf_range(-_shake, _shake), randf_range(-_shake, _shake))
+
+
+## 폰에서는 화면을 벗어난 뒤 말없이 꺼질 수 있어 그때도 저장한다.
+func _notification(what: int) -> void:
+	if session != null and what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_EXIT_TREE]:
+		_save()
+
+
+func _save() -> void:
+	_unsaved = false
+	_save_wait = SAVE_GAP
+	var error: Error = SaveFile.save(session, save_path)
+	if error != OK:
+		push_warning("진행 상황을 저장하지 못했다: %s" % error_string(error))
 
 
 ## 개발용: 숫자 1~6은 해당 그림 3개 일치, Shift와 함께 누르면 2개 일치. 0은 보스전.
@@ -164,7 +201,7 @@ func _on_stepped(unit: Combatant) -> void:
 
 
 func _on_attack_started(attacker: Combatant, target: Combatant, windup: float, travel: float) -> void:
-	_views[attacker].attack()
+	_views[attacker].attack(null, attacker.attack_speed)
 	_play_attack(attacker, windup)
 	var character := attacker.data as CharacterData
 	# 검이 지나간 자국은 공격 동작 안에 그려져 있다.
@@ -220,29 +257,51 @@ func _darken(seconds: float) -> void:
 	_dim_tween.tween_property(_dim, "color:a", 0.0, 0.5)
 
 
-func _on_boss_slammed(boss: Combatant) -> void:
-	var view: UnitView = _views[boss]
+## 전원을 치는 스킬은 땅이 울리고, 맨 뒤를 노리는 스킬은 혼백이 날아간다.
+func _on_monster_cast(monster: Combatant, skill: SkillData, targets: Array[Combatant]) -> void:
+	var view: UnitView = _views[monster]
+	var boss: bool = (monster.data as MonsterData).is_boss
 	view.attack()
-	_effects.banner(view.top_position(), "내려치기!", HURT_RED)
-	Sound.play(&"ogre_attack")
-	Sound.play(&"boss_slam", boss.data.attack_windup)
-	get_tree().create_timer(boss.data.attack_windup).timeout.connect(func() -> void:
-		_shake = MAX_SHAKE
-		_effects.burst(Vector2(420, _units.global_position.y), 460.0, Color("8d7a62")))
+	Sound.play(StringName("%s_attack" % monster.data.id))
+	if boss:
+		_effects.banner(view.top_position(), skill.display_name + "!", HURT_RED)
+	else:
+		_effects.number(view.top_position(), skill.display_name, CURSE_PURPLE, 30)
+	await get_tree().create_timer(monster.data.attack_windup).timeout
+	if not _views.has(monster):
+		return
+	if skill.target == SkillData.Target.REAR:
+		var orb: Texture2D = (session.battle.party.back().data as CharacterData).projectile
+		Sound.play(&"magic_shot")
+		_effects.projectile(orb, view.body_position(), _views[targets[0]].body_position(), skill.impact_delay, 0.4, _views[targets[0]])
+		return
+	Sound.play(&"boss_slam", 0.0, 1.0 if boss else 1.3)
+	_shake = maxf(_shake, MAX_SHAKE if boss else 9.0)
+	_effects.burst(Vector2(420, _units.global_position.y), 460.0 if boss else 320.0, Color("8d7a62"))
 
 
-func _on_damaged(target: Combatant, amount: int, attacker: Combatant, skill: SkillData) -> void:
+func _on_dodged(target: Combatant, _attacker: Combatant) -> void:
+	var view: UnitView = _views[target]
+	view.dodge()
+	if target.is_hero:
+		_effects.number(view.top_position() + Vector2(0, 40), "회피", DODGE_BLUE, 32)
+	else:
+		_effects.number(view.top_position() + Vector2(0, 74), "빗나감", Color(CREAM, 0.75), 28)
+
+
+func _on_damaged(target: Combatant, amount: int, attacker: Combatant, skill: SkillData, critical: bool) -> void:
 	var view: UnitView = _views[target]
 	if target.is_hero:
 		Sound.play(&"armor_hit")
 		view.hurt()
 		view.flash(HURT_FLASH)
-		_effects.number(view.body_position(), str(amount), HURT_RED, 26)
+		_effects.number(view.body_position(), Hud.with_commas(amount), HURT_RED if skill == null else CURSE_PURPLE, 26 if skill == null else 36)
 	else:
 		_strike(view, attacker, skill)
 		# 연타는 숫자가 한 줄로 쌓이지 않게 흩뜨린다.
 		var shift: float = randf_range(-80.0, 80.0) if skill != null and skill.hits > 1 else _number_shift(attacker)
-		_effects.number(view.top_position() + Vector2(shift, 74), Hud.with_commas(amount), GOLD if skill != null else CREAM, _number_size(skill))
+		var color: Color = CRITICAL if critical else GOLD if skill != null else CREAM
+		_effects.number(view.top_position() + Vector2(shift, 74), Hud.with_commas(amount), color, roundi(_number_size(skill) * (1.4 if critical else 1.0)))
 
 
 ## 쉴 새 없이 꽂히는 화살비는 숫자가 겹치지 않게 작게 쓴다.
@@ -324,12 +383,25 @@ func _on_stones_gained(_amount: int) -> void:
 	_hud.set_stones(session.battle.stones)
 
 
+func _on_upgraded(hero: Combatant, upgrade: UpgradeData) -> void:
+	_unsaved = true
+	_hud.set_coins(session.battle.coins)
+	_hud.set_stones(session.battle.stones)
+	Sound.play(&"coin" if upgrade.currency == UpgradeData.Currency.COINS else &"luck")
+	if _upgrade_text_wait > 0.0:
+		return
+	_upgrade_text_wait = UPGRADE_TEXT_GAP
+	_views[hero].flash(UPGRADE_FLASH)
+	_effects.number(_views[hero].top_position(), "%s %s" % [upgrade.display_name, Hud.stat_text(upgrade, session.growth.value(hero, upgrade))], GOLD, 30)
+
+
 func _on_stage_changed(stage: int) -> void:
 	# 전멸로 돌아가면 남은 몬스터가 있으므로 화면에서도 치운다.
 	for unit: Combatant in _views.keys():
 		if not unit.is_hero:
 			_views[unit].vanish()
 			_views.erase(unit)
+	_unsaved = true
 	_hud.show_stage(stage)
 	Sound.music(&"forest")
 	if stage > _shown_stage:

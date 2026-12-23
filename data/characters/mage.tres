@@ -7,14 +7,18 @@
 [resource]
 script = ExtResource("3_5n6ce")
 symbol_id = &"staff"
-max_hp = 250.0
-attack = 35.0
+max_hp = 280.0
+attack = 26.0
+skill_attack = 60.0
+defense = 8.0
+skill_defense = 24.0
 attack_interval = 2.0
 attack_range = 1500.0
 projectile = ExtResource("2_xh7cf")
 projectile_speed = 2300.0
 muzzle = Vector2(198.41144, -394.9227)
 skill_point = Vector2(-143.73729, -452.43753)
+face = Vector2(2, -390)
 position_x = 300.0
 id = &"mage"
 display_name = "마법사"
