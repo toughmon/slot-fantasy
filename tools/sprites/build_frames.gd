@@ -71,5 +71,7 @@ func _build(unit: UnitData) -> void:
 	var ratio: float = unit.height / unit.frame_height
 	if info.has("muzzle"):
 		character.muzzle = Vector2(info.muzzle[0], info.muzzle[1]) * ratio
+	if info.has("skill_point"):
+		character.skill_point = Vector2(info.skill_point[0], info.skill_point[1]) * ratio
 	if info.has("reach"):
 		character.reach = info.reach[0] * ratio

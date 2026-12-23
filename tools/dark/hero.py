@@ -121,6 +121,37 @@ def attack_values(f):
     return {n: float(curve(v, f)) for n, v in k.items()}
 
 
+#: 연속 베기에서 칼이 나가는 프레임
+WAVES = (12, 24, 36)
+RED = (.98, .16, .10)
+
+
+def wave_values(f):
+    """연속 베기. 내려베고, 되올려 베고, 힘을 모아 크게 내려벤다. 팔과 다리의 때를 따로 잡는다."""
+    arms = float(curve([(0, 0), (8, 7.0, "o"), (10.2, 7.4, "l"), (12, 9, "i"), (15, 10.6, "o"), (21.4, 10.9, "l"), (24, 7.5, "i"), (31, 6.6, "s"), (34.2, 7.3, "l"), (36, 9, "i"), (41, 12.5, "o"), (46, 13.5, "l"), (56, 24, "s")], f))
+    legs = float(curve([(0, 0), (8, 7.0, "o"), (10.2, 7.4, "l"), (12, 9, "i"), (16, 10, "o"), (45, 12.5, "l"), (56, 24, "s")], f))
+    v, low = attack_values(arms), attack_values(legs)
+    for k in ("x", "y", "tilt", "nx", "ny", "na", "fx", "fy", "fa"):
+        v[k] = low[k]
+    v["x"] += float(curve([(20, 0), (24, 14, "i"), (32, -34, "s"), (34.2, -38, "l"), (36, 22, "i"), (39, 30, "o"), (46, 24), (56, 0)], f))
+    v["y"] += float(curve([(22, 0), (24, -10, "o"), (33, -4), (36, 14, "i"), (40, 10, "o"), (56, 0)], f))
+    if 28 <= f < 35:
+        v["sword"] += 1.3 * (-1) ** int(f)  # 힘을 모으는 떨림
+    return v
+
+
+def burning(p, m, heat):
+    """칼날이 붉게 달아오른다."""
+    r = p.art
+    sword = p.draw(m, only=("sword",))
+    a = sword[..., 3:]
+    wide, near = cv2.GaussianBlur(a, (0, 0), 15)[..., None], cv2.GaussianBlur(a, (0, 0), 4)[..., None]
+    halo = np.clip(wide * 1.7 + near * .9, 0, 1) * heat * .85
+    glow = np.concatenate([np.array(RED) * halo, halo], 2).astype(np.float32)
+    core = np.concatenate([a * np.array([1.0, .90, .80]), a], 2).astype(np.float32) * heat * .9
+    return glow, core
+
+
 def frames(p):
     r = p.art
     out = {}
@@ -150,6 +181,23 @@ def frames(p):
         else:
             fs.append(p.draw(m))
     out["attack"] = (fs, 30, False, 9)
+    # 검기 연속 베기 (슬롯 3개 일치)
+    fs = []
+    vs = [wave_values(f) for f in range(57)]
+    ch = springs([(v["x"], v["y"]) for v in vs], 4, gain=.8, flutter=5, cycles=4)
+    for f, (v, c) in enumerate(zip(vs, ch)):
+        m = pose(p, v, c, hair=c[1], sheath=c[0] * .4)
+        heat = float(curve([(0, 0), (9, .8), (15, .7), (22, .7), (26, .6), (34, 1.25, "i"), (38, 1), (50, 0)], f))
+        glow, core = burning(p, m, min(1.0, heat))
+        img = r.over(core, r.over(p.draw(m), glow))
+        for k in WAVES:
+            if k - 1 <= f <= k + 2:
+                states = [pose(p, wave_values(s), c) for s in np.linspace(max(k - 1.9, f - 2.4), min(f, k + .6), 150)]
+                far = 1.32 if k == WAVES[-1] else 1.22
+                tip = np.array((915, 707)) + (np.array((1024, 644)) - (915, 707)) * far
+                img = r.over(img, p.trail(states, "sword", (905, 712), tip, power=(1, 1, .75, .4)[f - k + 1], hot=RED))
+        fs.append(img)
+    out["skill"] = (fs, 30, False, WAVES[0])
     # 피격
     fs = []
     hit = {"x": [(0, 0), (1.5, -20, "o"), (4, -16), (9, 0)], "lean": [(0, 1), (1.5, 15, "o"), (4, 11), (9, 1)], "chest": [(0, 1), (1.5, 10, "o"), (9, 1)], "head": [(0, 2), (1, 16, "o"), (3, -5), (9, 2)], "up": [(0, -6), (2, 18, "o"), (9, -6)], "sword": [(0, 6), (2, 24, "o"), (9, 6)], "y": [(0, -10), (2, -3, "o"), (9, -10)]}
@@ -169,4 +217,4 @@ def frames(p):
 if __name__ == "__main__":
     puppet = build()
     blow = pose(puppet, attack_values(9), (0, 0, 0, 0))
-    bake(puppet, "hero", 290, (735, GROUND), frames(puppet), reach=at(blow["sword"], (1024, 644)))
+    bake(puppet, "hero", 290, (735, GROUND), frames(puppet), reach=at(blow["sword"], (1024, 644)), skill_point=at(pose(puppet, wave_values(34), (0, 0, 0, 0))["sword"], (980, 670)))

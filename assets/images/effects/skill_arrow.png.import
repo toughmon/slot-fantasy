@@ -2,20 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://o6v7v0x8uyfu"
-path="res://.godot/imported/meteor.png-5ea79326556ae62ec2d7602844146811.ctex"
+uid="uid://dif7ajqajd3ol"
+path.s3tc="res://.godot/imported/skill_arrow.png-3925976efe8b92af7c315f7f2e266966.s3tc.ctex"
+path.etc2="res://.godot/imported/skill_arrow.png-3925976efe8b92af7c315f7f2e266966.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
-source_file="res://assets/images/effects/meteor.png"
-dest_files=["res://.godot/imported/meteor.png-5ea79326556ae62ec2d7602844146811.ctex"]
+source_file="res://assets/images/effects/skill_arrow.png"
+dest_files=["res://.godot/imported/skill_arrow.png-3925976efe8b92af7c315f7f2e266966.s3tc.ctex", "res://.godot/imported/skill_arrow.png-3925976efe8b92af7c315f7f2e266966.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

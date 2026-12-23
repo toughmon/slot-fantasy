@@ -137,8 +137,8 @@ def draw(p, state):
     return r.despeck(r.over(p.draw(m, only=("arm",)), r.over(line, r.over(p.draw(m, only=("bow", "bow_arm")), back))), 60)
 
 
-def shots(releases, total):
-    """releases: 시위를 놓는 프레임들. 첫 발은 길게 당기고, 이어지는 발은 짧게 잇는다."""
+def shots(releases, total, up=0.0):
+    """up: 하늘을 겨누는 정도(0~1). releases: 시위를 놓는 프레임들. 첫 발은 길게 당기고, 이어지는 발은 짧게 잇는다."""
     first, last = releases[0], releases[-1]
     pull = [(0, 0), (5, 0), (first - 4.5, 1, "s"), (first - .1, 1.05, "l"), (first, 0, "l")]
     hold = [(0, 1), (first - .1, 1, "l"), (first, .25, "l"), (first + 1.5, 0, "o")]
@@ -162,6 +162,9 @@ def shots(releases, total):
              "bu": -4 + 28 * A + 2 * K, "bf": -4 + 3 * A, "bow": 6 - 1 * A - 15 * K, "ext": 1 + .20 * A, "pull": P, "hold": g(hold), "reach": g(reach),
              "flex": 16 * P + {0: -5, 1: 4, 2: -3, 3: 1.5}.get(near, 0), "shake": {0: 12, 1: -9, 2: 6, 3: -4, 4: 2}.get(near, 0),
              "nx": 46 + 16 * S, "fx": -50 - 16 * S, "ny": 9 * np.sin(np.pi * np.clip(f / 5, 0, 1)), "arrow": 3 <= f < first or any(k - 4 <= f < k for k in releases[1:])}
+        # 윗몸을 젖혀 하늘을 겨눈다.
+        for key, turn in (("lean", 10), ("chest", 11), ("bu", 20), ("head", 9)):
+            v[key] += turn * up * A
         if P > .97:
             v["bu"] += .5 * (-1) ** f  # 끝까지 당겨 버티는 떨림
         out.append(v)
@@ -169,6 +172,7 @@ def shots(releases, total):
 
 
 FIRE = 18
+VOLLEY = (FIRE, FIRE + 7, FIRE + 14)
 
 
 def frames(p):
@@ -190,10 +194,12 @@ def frames(p):
     ch = springs([(0, v["y"]) for v in vs], 3, flutter=6, cycles=2, loop=True)
     out["run"] = ([draw(p, pose(p, v, np.add(c, (-2, -4, -3)))) for v, c in zip(vs, ch)], 30, True, -1)
     # 쏘기와 연달아 쏘기
-    for key, releases, total in (("attack", (FIRE,), 32), ("skill", (FIRE, FIRE + 7, FIRE + 14), 46)):
-        vs = shots(releases, total)
+    for key, releases, total, up in (("attack", (FIRE,), 32, 0), ("skill", VOLLEY, 46, 1)):
+        vs = shots(releases, total, up)
         ch = springs([(v["x"], v["y"]) for v in vs], 3, gain=1.3, flutter=3, cycles=total / 20)
         out[key] = ([draw(p, pose(p, v, c)) for v, c in zip(vs, ch)], 30, False, FIRE)
+        for img in out[key][0]:
+            img[int(GROUND + 8 - p.art.y0 + p.art.m):] = 0  # 몸을 젖히면 망토 끝이 땅 밑으로 내려간다.
     k = {"x": [(0, 0), (1.5, -18, "o"), (4, -14), (9, 0)], "lean": [(0, 1), (1.5, 15, "o"), (4, 10), (9, 1)], "head": [(0, 0), (1, 16, "o"), (3, -6), (9, 0)], "bu": [(0, -4), (2, -20, "o"), (9, -4)], "y": [(0, -6), (2, 2, "o"), (9, -6)], "arm": [(0, 0), (2, -34, "o"), (9, 0)]}
     vs = [{**STAND, **tween(k, f)} for f in range(1, 10)]
     ch = springs([(v["x"], v["y"]) for v in vs], 3, flutter=2)
@@ -206,7 +212,13 @@ def frames(p):
     return out
 
 
+def sky():
+    m, nock, *_ = pose(puppet, shots(VOLLEY, 46, 1)[FIRE - 1], (0, 0, 0))
+    print("하늘로 쏘는 각도", np.degrees(np.arctan2(-arrow_line(m, nock)[0][1], arrow_line(m, nock)[0][0])))
+    return arrow_line(m, nock)[1]
+
+
 if __name__ == "__main__":
     puppet = build()
     m, nock, *_ = pose(puppet, shots((FIRE,), 32)[FIRE - 1], (0, 0, 0))
-    bake(puppet, "archer", 278, (505, GROUND), frames(puppet), muzzle=arrow_line(m, nock)[1])
+    bake(puppet, "archer", 278, (505, GROUND), frames(puppet), muzzle=arrow_line(m, nock)[1], skill_point=sky())

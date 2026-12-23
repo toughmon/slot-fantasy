@@ -229,8 +229,8 @@ class Puppet:
         out[py[t, k], px[t, k]] = val
         return out
 
-    def trail(self, states, bone, inner, outer, power=1.0):
-        """무기가 지나간 자리에 남는 먹 붓자국. states: 시간순 뼈 상태, inner/outer: 무기 위의 두 점"""
+    def trail(self, states, bone, inner, outer, power=1.0, hot=None):
+        """무기가 지나간 자리에 남는 먹 붓자국. states: 시간순 뼈 상태, inner/outer: 무기 위의 두 점. hot은 달아오른 검의 색"""
         r = self.art
         n, m = len(states), 7
         tex = np.zeros((r.h, r.w, 4), np.float32)
@@ -242,6 +242,10 @@ class Puppet:
         a = smooth(.02, .7, u) * smooth(.02, .34, v + .5 * (s - .5)) * smooth(1.04, .92, v + .10 * (s - .5)) * smooth(.40, .56, s + .46 * u - .16 * np.abs(v - .6))
         white = smooth(.40, .56, v + .7 * (s - .5)) * smooth(.90, .74, v + .5 * (s - .5)) * smooth(.30, .75, u + .3 * (s - .5))
         rgb = .05 + white[..., None] * np.array([.88, .86, .80])
+        if hot is not None:
+            # 붉은 기운 속에 하얗게 단 심지
+            red = smooth(.12, .45, v + .5 * (s - .5))[..., None]
+            rgb = .04 + red * np.array(hot) * (1 - white[..., None]) + white[..., None] * np.array([.96, .92, .82])
         tex[:th, :tw] = np.dstack([rgb * (a * power)[..., None], a * power])
         pos, uv, tri = [], [], []
         for i, mats in enumerate(states):

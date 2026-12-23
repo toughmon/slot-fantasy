@@ -21,15 +21,9 @@ const ARROW_LIFT: float = 115.0
 const TAIL_LENGTH: float = 760.0
 ## 마법은 몸 가운데보다 이만큼 위를 겨눈다. 앞에 선 검사의 얼굴을 비켜 간다.
 const MAGIC_AIM: float = 34.0
-## 궁수가 연달아 시위를 놓는 간격 (tools/dark/archer.py의 7프레임)
-const VOLLEY_GAP: float = 7.0 / 30.0
 
-@export var slash_texture: Texture2D
 @export var arrow_texture: Texture2D
 @export var fireball_texture: Texture2D
-@export var meteor_texture: Texture2D
-@export var whirl_texture: Texture2D
-@export var volley_texture: Texture2D
 @export var tail_texture: Texture2D
 
 var _glow := GradientTexture2D.new()
@@ -49,8 +43,8 @@ func _ready() -> void:
 
 
 ## target을 주면 날아가는 동안 표적이 움직여도 따라가 맞는다.
-func projectile(texture: Texture2D, from: Vector2, to: Vector2, time: float, size: float = 0.5, level: bool = false, target: UnitView = null) -> void:
-	var magic: bool = texture not in [arrow_texture, volley_texture]
+func projectile(texture: Texture2D, from: Vector2, to: Vector2, time: float, size: float = 0.5, target: UnitView = null) -> void:
+	var magic: bool = texture != arrow_texture
 	var sprite: Sprite2D = _sprite(texture, from, size)
 	if texture == arrow_texture:
 		# 화살촉이 몸에 닿는 순간 맞게 한다.
@@ -65,8 +59,7 @@ func projectile(texture: Texture2D, from: Vector2, to: Vector2, time: float, siz
 		if view != null and view.unit != null:
 			goal[0] = view.body_position() + shift
 		sprite.position = from.lerp(goal[0], t) - Vector2(0, lift * 4.0 * t * (1.0 - t))
-		if not level:
-			sprite.rotation = (goal[0] - from - Vector2(0, lift * 4.0 * (1.0 - 2.0 * t))).angle()
+		sprite.rotation = (goal[0] - from - Vector2(0, lift * 4.0 * (1.0 - 2.0 * t))).angle()
 	move.call(0.0)
 	if magic:
 		_trail(sprite, from, size, time)
@@ -77,10 +70,6 @@ func projectile(texture: Texture2D, from: Vector2, to: Vector2, time: float, siz
 	var tween: Tween = create_tween()
 	tween.tween_method(move, 0.0, 1.0, time)
 	tween.tween_callback(sprite.queue_free)
-
-
-func slash(at: Vector2, size: float) -> void:
-	_sweep(_sprite(slash_texture, at, size * 0.8), size, 0.12, 0.10)
 
 
 ## 마법이 지나온 길에 남는 빛줄기. 구슬 뒤를 따라 길어졌다가 맞는 순간 스러진다.
@@ -101,64 +90,6 @@ func _trail(orb: Sprite2D, from: Vector2, size: float, time: float) -> void:
 	tween.tween_property(tail, "modulate:a", 0.0, 0.14)
 	tween.parallel().tween_property(tail, "scale:y", 0.0, 0.14)
 	tween.tween_callback(tail.queue_free)
-
-
-## 스킬 이름에 맞는 연출. 타격 시점은 SkillData의 impact_delay, hit_gap과 맞춘다.
-func play_skill(skill: SkillData, from: Vector2, targets: Array[Vector2], windup: float, first: UnitView = null) -> void:
-	if targets.is_empty():
-		return
-	var center := Vector2.ZERO
-	for target: Vector2 in targets:
-		center += target / targets.size()
-	match skill.visual:
-		&"slash":
-			_later(skill.impact_delay - 0.06, slash.bind(targets[0] + Vector2(-60, -10), 0.62))
-		&"whirl":
-			_later(skill.impact_delay - 0.12, whirl.bind(center + Vector2(-60, -20), 1.15))
-			_later(skill.impact_delay, burst.bind(center, 380.0, Color("7a3524")))
-		&"fireball":
-			_later(windup, _shoot.bind(first, fireball_texture, from, targets[0] + Vector2(0, -MAGIC_AIM), skill.impact_delay - windup, 0.75))
-			_later(skill.impact_delay, burst.bind(targets[0], 260.0, Color("6b46b8")))
-		&"meteor":
-			var sprite: Sprite2D = _sprite(meteor_texture, center + Vector2(560, -640), 1.15)
-			# 불덩이 머리(왼쪽 아래)가 목표점에 닿도록 중심을 옮긴다.
-			sprite.offset = meteor_texture.get_size() * Vector2(0.24, -0.24)
-			var tween: Tween = create_tween()
-			tween.tween_property(sprite, "position", center, skill.impact_delay).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-			tween.tween_callback(sprite.queue_free)
-			_later(skill.impact_delay, burst.bind(center, 560.0, Color("382463")))
-			_later(skill.impact_delay + 0.05, burst.bind(center, 240.0, Color("5d5378")))
-		&"arrows":
-			if skill.hits >= 6:
-				for i: int in 3:
-					_later(skill.impact_delay - 0.2 + i * VOLLEY_GAP, _shoot.bind(first, volley_texture, from, targets[0] + Vector2(0, -30 + i * 25), 0.24, 0.75, true))
-			for i: int in skill.hits:
-				var start: Vector2 = from + Vector2(0, randf_range(-60, 30))
-				var goal: Vector2 = targets[0] + Vector2(randf_range(-24, 24), randf_range(-34, 24))
-				var flight: float = 0.2
-				_later(skill.impact_delay + i * skill.hit_gap - flight, _shoot.bind(first, arrow_texture, start, goal, flight, 0.5))
-
-
-## 예약해 둔 발사. 그사이 표적이 사라졌으면 원래 자리로 쏜다.
-func _shoot(target: Variant, texture: Texture2D, from: Vector2, to: Vector2, time: float, size: float, level: bool = false) -> void:
-	projectile(texture, from, to, time, size, level, target if is_instance_valid(target) else null)
-
-
-## 크게 휩쓰는 베기
-func whirl(at: Vector2, size: float) -> void:
-	_sweep(_sprite(whirl_texture, at, size * 0.7), size, 0.16, 0.16)
-
-
-## 붓을 휘두르듯 돌며 커졌다가 사라진다.
-func _sweep(sprite: Sprite2D, size: float, grow: float, hold: float) -> void:
-	sprite.rotation = -0.7
-	var tween: Tween = create_tween()
-	tween.tween_property(sprite, "scale", Vector2.ONE * size, grow).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	tween.parallel().tween_property(sprite, "rotation", 0.05, grow).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	tween.tween_interval(hold)
-	tween.tween_property(sprite, "modulate:a", 0.0, 0.16)
-	tween.parallel().tween_property(sprite, "rotation", 0.16, 0.16)
-	tween.tween_callback(sprite.queue_free)
 
 
 ## 무기가 몸에 맞은 자국과 튀는 파편. kind는 HITS의 이름.
@@ -270,9 +201,3 @@ func _label(text: String, color: Color, size: int) -> Label:
 	label.reset_size()
 	label.pivot_offset = label.size / 2.0
 	return label
-
-
-func _later(delay: float, action: Callable) -> void:
-	var tween: Tween = create_tween()
-	tween.tween_interval(maxf(0.0, delay))
-	tween.tween_callback(action)

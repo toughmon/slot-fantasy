@@ -78,6 +78,18 @@ def cast_values(f):
     return {**STAND, **tween(k, f)}
 
 
+#: 하늘에서 불을 불러내는 동작: 치켜드는 프레임, 버티는 한 바퀴, 바퀴 수
+RAISE, HOLD, TURNS = 14, 16, 3
+
+
+def summon_values(f):
+    """지팡이를 머리 위로 치켜든 채 버티다가 내린다. 버티는 동안은 HOLD 프레임마다 되풀이된다."""
+    v = cast_values(float(curve([(0, 0), (RAISE - 2, 13, "o"), (RAISE, 13)], f)))
+    b = lambda ph=0.0: np.sin(2 * np.pi * (f - RAISE) / HOLD - ph) * smooth(RAISE - 4, RAISE, f)
+    v.update(arm=v["arm"] + 7 * smooth(4, RAISE, f) + 2.0 * b(.4), staff=v["staff"] - 6 * smooth(4, RAISE, f) + 1.6 * b(1.0), lean=v["lean"] + .8 * b(), y=v["y"] - 2.5 * b(), power=float(curve([(0, .36), (RAISE, 1.0, "i")], f)) + .0, spin=float(curve([(0, 0), (RAISE, 2, "i")], f)) + max(0, f - RAISE) / HOLD * 2)
+    return v
+
+
 def frames(p):
     out = {}
     n = 24
@@ -101,6 +113,16 @@ def frames(p):
     vs = [cast_values(f) for f in range(35)]
     ch = springs([(v["x"], v["y"]) for v in vs], 3, gain=1.0, flutter=4, cycles=2)
     out["attack"] = ([p.draw(pose(p, v, c)) for v, c in zip(vs, ch)], 30, False, CAST)
+    # 불비 부르기 (슬롯 3개 일치)
+    rise = [summon_values(f) for f in range(RAISE)]
+    hold = [summon_values(RAISE + i) for i in range(HOLD)]
+    top = summon_values(RAISE + HOLD)
+    fall = [{q: top[q] + (STAND.get(q, 0) - top[q]) * float(smooth(0, 13, i)) if q != "spin" else i / 14 for q in top} for i in range(1, 14)]
+    draw = lambda vs, ch: [p.draw(pose(p, v, c)) for v, c in zip(vs, ch)]
+    first = springs([(v["x"], v["y"]) for v in rise], 3, gain=1.0, flutter=4, cycles=1)
+    loop = springs([(0, v["y"]) for v in hold], 3, flutter=8, cycles=2, loop=True)
+    round_ = draw(hold, loop)
+    out["skill"] = (draw(rise, first) + round_ * TURNS + draw(fall, springs([(v["x"], v["y"]) for v in fall], 3, flutter=4, cycles=1)), 30, False, RAISE)
     k = {"x": [(0, 0), (1.5, -17, "o"), (4, -13), (9, 0)], "lean": [(0, 0), (1.5, 11, "o"), (9, 0)], "head": [(0, 0), (1, 13, "o"), (3, -7), (9, 0)], "arm": [(0, 0), (2, 14, "o"), (9, 0)], "staff": [(0, 0), (2, 12, "o"), (9, 0)]}
     vs = [{**STAND, **tween(k, f)} for f in range(1, 10)]
     ch = springs([(v["x"], v["y"]) for v in vs], 3, flutter=2)
@@ -127,4 +149,4 @@ def r_y(p):
 if __name__ == "__main__":
     puppet = build()
     m = pose(puppet, cast_values(CAST), (0, 0, 0))
-    bake(puppet, "mage", 390, (330, GROUND), frames(puppet), muzzle=at(m["staff"], (435, 512)))
+    bake(puppet, "mage", 390, (330, GROUND), frames(puppet), muzzle=at(m["staff"], (435, 512)), skill_point=at(pose(puppet, summon_values(RAISE), (0, 0, 0))["staff"], (435, 512)))

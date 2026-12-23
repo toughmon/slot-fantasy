@@ -6,22 +6,26 @@
 
 [sub_resource type="Resource" id="Resource_hgf67"]
 script = ExtResource("1_qlxup")
-display_name = "연속 사격"
-power = 1.36
+display_name = "빛의 화살"
+target = 1
+power = 1.1
 hits = 3
 hit_gap = 0.2333
-impact_delay = 0.8
-visual = &"arrows"
+impact_delay = 1.1
+cast_time = 1.4
+visual = &"arrow_rain"
 
 [sub_resource type="Resource" id="Resource_x4cgi"]
 script = ExtResource("1_qlxup")
-display_name = "폭풍 사격"
-target = 4
-power = 2.18
+display_name = "빛의 화살비"
+target = 3
+power = 1.35
 hits = 10
-hit_gap = 0.07
-impact_delay = 0.8
-visual = &"arrows"
+hit_gap = 0.13
+impact_delay = 1.1
+cast_time = 1.5
+visual = &"arrow_rain"
+grand = true
 
 [resource]
 script = ExtResource("2_mt3t8")

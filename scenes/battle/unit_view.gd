@@ -111,6 +111,11 @@ func muzzle_position() -> Vector2:
 	return global_position + character.muzzle if character != null else body_position()
 
 
+## 스킬 동작에서 힘이 모이는 지점
+func skill_position() -> Vector2:
+	return global_position + (unit.data as CharacterData).skill_point
+
+
 ## 연타 스킬은 따로 만든 동작이 있으면 그것을 쓴다.
 func attack(skill: SkillData = null) -> void:
 	if _down:
@@ -143,11 +148,11 @@ func struck(strength: float, color: Color) -> void:
 
 
 ## 화살이 잠시 박혀 있다가 사라진다.
-func stick(texture: Texture2D, size: float) -> void:
+func stick(texture: Texture2D, size: float, angle: float = 0.0) -> void:
 	var arrow := Sprite2D.new()
 	arrow.texture = texture
 	arrow.offset.x = -texture.get_width() * 0.36
-	arrow.rotation = randf_range(-0.16, 0.22)
+	arrow.rotation = angle + randf_range(-0.16, 0.22)
 	arrow.scale = Vector2.ONE * size / _base_scale
 	_sprite.add_child(arrow)
 	arrow.global_position = hit_position()

@@ -145,8 +145,9 @@ class Rig:
         s = self.scale
         small = {}
         for key, anim in self.anims.items():
-            small[key] = [cv2.resize(f, None, fx=s, fy=s, interpolation=cv2.INTER_AREA) if s != 1 else f
-                          for f in anim["frames"]]
+            # 되풀이해 쓰는 프레임은 한 번만 줄이고 시트에도 한 번만 싣는다.
+            once = {id(f): f if s == 1 else cv2.resize(f, None, fx=s, fy=s, interpolation=cv2.INTER_AREA) for f in anim["frames"]}
+            small[key] = [once[id(f)] for f in anim["frames"]]
         seen = np.max([f[..., 3] for fs in small.values() for f in fs], axis=0) > 0.02
         ys, xs = np.where(seen)
         x0, x1, y0, y1 = xs.min() - 2, xs.max() + 3, ys.min() - 2, ys.max() + 3
@@ -157,8 +158,12 @@ class Rig:
         placed, x, y, row_h, page = [], 0, 0, 0, 0
         for key, frames in small.items():
             a = self.anims[key]
-            regions = []
+            regions, done = [], {}
             for f in frames:
+                same = id(f)
+                if same in done:
+                    regions.append(done[same])
+                    continue
                 f = f[y0:y0 + ch, x0:x0 + cw]
                 fy, fx = np.where(f[..., 3] > 0.02)
                 l, t, w, h = int(fx.min()), int(fy.min()), int(np.ptp(fx)) + 1, int(np.ptp(fy)) + 1
@@ -168,6 +173,7 @@ class Rig:
                     x, y, row_h, page = 0, 0, 0, page + 1
                 placed.append((page, x, y, f[t:t + h, l:l + w]))
                 regions.append([x, y, w, h, l, t, page])
+                done[same] = regions[-1]
                 x, row_h = x + w + 2, max(row_h, h)
             info["anims"][key] = dict(fps=a["fps"], loop=a["loop"], hit=a["hit"], frames=regions)
         out = ROOT / "assets/sprites"

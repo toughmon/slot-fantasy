@@ -9,6 +9,7 @@
 [ext_resource type="Shader" path="res://scenes/battle/mist.gdshader" id="7"]
 [ext_resource type="Shader" path="res://scenes/main/vignette.gdshader" id="8"]
 [ext_resource type="Texture2D" path="res://assets/images/effects/leaf.png" id="9"]
+[ext_resource type="Script" path="res://scenes/battle/skill_effects.gd" id="20"]
 
 [sub_resource type="ShaderMaterial" id="mist"]
 shader = ExtResource("7")
@@ -29,6 +30,10 @@ material = SubResource("mist")
 offset_right = 1920.0
 offset_bottom = 1080.0
 mouse_filter = 2
+
+[node name="Dim" type="ColorRect" parent="World"]
+mouse_filter = 2
+color = Color(0.015, 0.01, 0.025, 0)
 
 [node name="Units" type="Node2D" parent="World"]
 position = Vector2(0, 908)
@@ -57,6 +62,9 @@ material = SubResource("vignette")
 offset_right = 1920.0
 offset_bottom = 1080.0
 mouse_filter = 2
+
+[node name="Skills" type="Node2D" parent="."]
+script = ExtResource("20")
 
 [node name="Slot" parent="." instance=ExtResource("5")]
 position = Vector2(960, 234)

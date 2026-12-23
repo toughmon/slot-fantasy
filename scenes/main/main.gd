@@ -20,11 +20,10 @@ const HIT_STOP: float = 0.07
 const SKILL_STOP: float = 0.11
 ## 소리가 가장 크게 터지기까지 걸리는 시간(초). 이만큼 먼저 틀어야 동작과 맞는다.
 const SWING_LEAD: float = 0.09
-const WHIRL_LEAD: float = 0.14
 const DRAW_TIME: float = 0.5
 const CHARGE_TIME: float = 0.48
 ## 스킬 연출별로 몬스터가 맞는 순간의 소리
-const SKILL_HITS: Dictionary[StringName, StringName] = {&"slash": &"heavy_hit", &"whirl": &"heavy_hit", &"fireball": &"magic_blast", &"meteor": &"meteor_hit", &"arrows": &"arrow_hit"}
+const SKILL_HITS: Dictionary[StringName, StringName] = {&"wave": &"heavy_hit", &"fire_rain": &"fire_hit", &"arrow_rain": &"arrow_hit"}
 const WEAPON_HITS: Dictionary[StringName, StringName] = {&"cut": &"sword_hit", &"pierce": &"arrow_hit", &"arcane": &"magic_hit"}
 
 @export var game_data: GameData
@@ -34,14 +33,17 @@ var session: GameSession
 var _views: Dictionary[Combatant, UnitView] = {}
 var _shake: float = 0.0
 var _shown_stage: int = 1
+var _dim_tween: Tween
 
 @onready var _background: ScrollingBackground = $World/Background
 @onready var _world: Node2D = $World
 @onready var _mist: ColorRect = $World/Mist
+@onready var _dim: ColorRect = $World/Dim
 @onready var _vignette: ColorRect = $Vignette
 @onready var _leaves: CPUParticles2D = $Leaves
 @onready var _units: Node2D = $World/Units
 @onready var _effects: BattleEffects = $Effects
+@onready var _skills: SkillEffects = $Skills
 @onready var _slot: SlotView = $Slot
 @onready var _hud: Hud = $Hud
 
@@ -66,6 +68,7 @@ func _ready() -> void:
 	session.slot.effect_triggered.connect(_on_slot_effect)
 	_hud.unfinished_pressed.connect(func() -> void: _effects.banner(_center(), "준비 중입니다", CREAM))
 	_slot.symbol_launched.connect(_on_symbol_launched)
+	_skills.shook.connect(func(strength: float) -> void: _shake = maxf(_shake, minf(strength, MAX_SHAKE)))
 
 	# 뒤에 선 캐릭터부터 그려 앞사람이 위에 오게 한다.
 	for i: int in range(battle.party.size() - 1, -1, -1):
@@ -127,6 +130,8 @@ func _layout() -> void:
 	_background.fit(view_size + Vector2(MAX_SHAKE, MAX_SHAKE) * 2.0)
 	_mist.position = _background.position
 	_mist.size = view_size + Vector2(MAX_SHAKE, MAX_SHAKE) * 2.0
+	_dim.position = _mist.position
+	_dim.size = _mist.size
 	_vignette.size = view_size
 	_leaves.position = Vector2(view_size.x * 0.6, -20.0)
 	_leaves.emission_rect_extents.x = view_size.x * 0.7
@@ -173,7 +178,7 @@ func _on_attack_started(attacker: Combatant, target: Combatant, windup: float, t
 	var to: Vector2 = _views[target].body_position()
 	if HIT_KINDS[character.symbol_id] == &"arcane":
 		to.y -= BattleEffects.MAGIC_AIM
-	_effects.projectile(character.projectile, _views[attacker].muzzle_position(), to, travel, character.projectile_scale, false, _views[target])
+	_effects.projectile(character.projectile, _views[attacker].muzzle_position(), to, travel, character.projectile_scale, _views[target])
 
 
 func _play_attack(attacker: Combatant, windup: float) -> void:
@@ -190,36 +195,29 @@ func _play_attack(attacker: Combatant, windup: float) -> void:
 			Sound.play(&"magic_charge", windup - CHARGE_TIME)
 
 
-func _play_skill(skill: SkillData, windup: float) -> void:
-	match skill.visual:
-		&"slash":
-			Sound.play(&"sword_swing", skill.impact_delay - SWING_LEAD, 0.85)
-		&"whirl":
-			Sound.play(&"whirl", skill.impact_delay - WHIRL_LEAD)
-		&"fireball":
-			Sound.play(&"magic_charge", windup - CHARGE_TIME)
-			Sound.play(&"magic_shot", windup, 0.85)
-		&"meteor":
-			Sound.play(&"magic_charge", windup - CHARGE_TIME)
-			Sound.play(&"meteor_fall")
-		&"arrows":
-			Sound.play(&"bow_draw", windup - DRAW_TIME)
-			# 활은 어느 스킬이든 세 번 당긴다.
-			for i: int in 3:
-				Sound.play(&"bow_shot", windup + i * BattleEffects.VOLLEY_GAP)
-
-
 func _on_skill_cast(caster: Combatant, skill: SkillData, targets: Array[Combatant]) -> void:
 	var view: UnitView = _views[caster]
 	view.attack(skill)
-	_play_skill(skill, caster.data.attack_windup)
+	_play_attack(caster, caster.data.attack_windup)
 	_effects.banner(view.top_position(), skill.display_name + "!", caster.data.color.lerp(CREAM, 0.45))
-	var points: Array[Vector2] = []
+	var views: Array[UnitView] = []
 	for target: Combatant in targets:
-		points.append(_views[target].body_position())
-	_effects.play_skill(skill, view.muzzle_position(), points, caster.data.attack_windup, null if targets.is_empty() else _views[targets[0]])
-	if skill.target in [SkillData.Target.ALL, SkillData.Target.NEAR]:
-		get_tree().create_timer(skill.impact_delay).timeout.connect(func() -> void: _shake = MAX_SHAKE)
+		views.append(_views[target])
+	_skills.play(skill, view, views, _units.global_position.y)
+	if skill.grand:
+		_darken(skill.hit_time(skill.hits - 1, 0.0))
+		if skill.visual == &"fire_rain":
+			Sound.play(&"meteor_fall")
+
+
+## 큰 스킬이 나가는 동안 배경을 어둡게 해 이펙트가 돋보이게 한다.
+func _darken(seconds: float) -> void:
+	if _dim_tween != null:
+		_dim_tween.kill()
+	_dim_tween = create_tween()
+	_dim_tween.tween_property(_dim, "color:a", 0.62, 0.25)
+	_dim_tween.tween_interval(seconds)
+	_dim_tween.tween_property(_dim, "color:a", 0.0, 0.5)
 
 
 func _on_boss_slammed(boss: Combatant) -> void:
@@ -244,7 +242,14 @@ func _on_damaged(target: Combatant, amount: int, attacker: Combatant, skill: Ski
 		_strike(view, attacker, skill)
 		# 연타는 숫자가 한 줄로 쌓이지 않게 흩뜨린다.
 		var shift: float = randf_range(-80.0, 80.0) if skill != null and skill.hits > 1 else _number_shift(attacker)
-		_effects.number(view.top_position() + Vector2(shift, 74), Hud.with_commas(amount), GOLD if skill != null else CREAM, 54 if skill != null else 36)
+		_effects.number(view.top_position() + Vector2(shift, 74), Hud.with_commas(amount), GOLD if skill != null else CREAM, _number_size(skill))
+
+
+## 쉴 새 없이 꽂히는 화살비는 숫자가 겹치지 않게 작게 쓴다.
+func _number_size(skill: SkillData) -> int:
+	if skill == null:
+		return 36
+	return 34 if skill.visual == &"arrow_rain" else 54
 
 
 ## 검사는 왼쪽, 궁수는 가운데, 마법사는 오른쪽에 숫자가 뜬다.
@@ -270,18 +275,20 @@ func _strike(view: UnitView, attacker: Combatant, skill: SkillData) -> void:
 			_views[attacker].freeze(HIT_STOP)
 			view.freeze(HIT_STOP)
 			_shake = maxf(_shake, 5.0)
-	elif skill.hits > 1:
-		_effects.hit(kind, at, color, 0.8)
-		view.struck(12.0, color)
-		_shake = maxf(_shake, 6.0)
 	else:
-		if kind == &"cut":
-			_effects.hit(&"crush", at, color, 0.8)
-		_effects.hit(kind, at, color, 1.2)
-		view.struck(64.0, color)
-		view.freeze(SKILL_STOP)
+		match skill.visual:
+			&"wave":
+				_effects.hit(kind, at, SkillEffects.BLOOD, 1.15)
+				_effects.hit(&"crush", at, SkillEffects.BLOOD, 0.7)
+				view.struck(52.0, SkillEffects.BLOOD)
+				view.freeze(SKILL_STOP)
+			&"fire_rain":
+				view.struck(34.0, SkillEffects.FIRE)
+			&"arrow_rain":
+				_effects.hit(kind, at, SkillEffects.LIGHT, 0.6)
+				view.struck(10.0, SkillEffects.LIGHT)
 	if kind == &"pierce":
-		view.stick(character.projectile, character.projectile_scale)
+		view.stick(character.projectile, character.projectile_scale, 0.0 if skill == null else PI / 2.0)
 
 
 func _on_healed(target: Combatant, amount: int) -> void:

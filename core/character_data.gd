@@ -16,5 +16,7 @@ extends UnitData
 @export var projectile_scale: float = 0.5
 ## 투사체가 떠나는 지점 (발 기준)
 @export var muzzle: Vector2 = Vector2(60, -110)
+## 스킬 동작에서 힘이 모이거나 떠나는 지점 (발 기준)
+@export var skill_point: Vector2 = Vector2(0, -260)
 ## 화면에서 서 있는 가로 위치
 @export var position_x: float = 0.0

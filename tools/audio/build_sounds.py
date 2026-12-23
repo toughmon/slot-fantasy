@@ -134,12 +134,23 @@ def reel_spin():
     return mix(*ticks, L("ty:drawer-open-01", -13, .8, cut=(.2, 1.4), high=900, start=.1, end=.4), length=1.5)
 
 
+def arrow_rain():
+    """수많은 화살이 휙휙 떨어져 박히는 1.4초"""
+    r = np.random.default_rng(12)
+    parts = []
+    for i in range(54):
+        t = r.uniform(.05, 1.42)
+        parts.append(L(f"sw:swish-{r.integers(10, 14)}", r.uniform(-9, -2), r.uniform(.6, 1.15), at=t))
+        if i % 2:
+            parts.append(L("rp:wood_02", r.uniform(-14, -8), r.uniform(.8, 1.3), at=t + .1, high=5000))
+    return mix(*parts, L("mg:magical_3", -9, .9, at=0, high=6000, end=.8), length=1.8, room=.18)
+
+
 SFX = {
     # 용사
     "sword_swing": [lambda i=i: mix(L(f"sw:swish-{(3, 7, 9)[i]}", 0, .62, peak=.09), L(f"rp:blade_0{i + 1}", -9, .8, peak=.10, high=6500), length=.4) for i in range(3)],
     "sword_hit": [lambda i=i: mix(L(f"cb:impact_punch_medium_00{i}", 0, .92, peak=.012), L(f"ty:apple-cut-0{i + 1}", -3, .85, peak=.02), L("kn:knifeSlice2", -10, .74 + i * .05, peak=.02, high=7000), length=.5, room=.10) for i in range(3)],
     "heavy_hit": [lambda i=i: mix(L(f"cb:impact_punch_heavy_00{i}", 0, .8, peak=.015), L("cb:explosion_crunch_000", -5, .9, peak=.02), L("wp:sword-knife-clash-02", -15, .7, peak=.02, end=.5), length=1.0, room=.16) for i in range(2)],
-    "whirl": [lambda: mix(L("sw:swish-9", -3, .5, peak=.06), L("sw:swish-7", 0, .46, peak=.14), L("sw:swish-3", 0, .40, peak=.24), L("rp:blade_03", -8, .6, peak=.14, high=6000), L("wp:sword-knife-clash-01", -17, .75, peak=.14, end=.6), length=.8, room=.12)],
     # 궁수
     "bow_draw": [lambda i=i: mix(L(f"wp:quiver-leather-squeeze-{('05', '08')[i]}", -2, .8, at=0, end=.12), L("kn:creak3", -4, .62 + .05 * i, at=.06, high=2600), L("kn:creak1", -10, .75, cut=(.2, .55), at=.14, high=3000), length=.5) for i in range(2)],
     "bow_shot": [lambda i=i: mix(L(string(92 + 7 * i, .28, .955), -1, high=1800), L("rp:wood_03", -4, .85, peak=.01), L(f"sw:swish-{10 + i}", 0, .7, peak=.035), L("ty:arrow-feathers-01", -12, 1.1, peak=.04), length=.35) for i in range(3)],
@@ -148,11 +159,16 @@ SFX = {
     "magic_charge": [lambda i=i: mix(L(f"mg:magical_{(3, 1)[i]}", 0, .8, cut=(.25, .95), reverse=True, high=4200, start=.25, end=.04), L("sw:swish-9", -8, .22, peak=.55), length=.85, room=.15) for i in range(2)],
     "magic_shot": [lambda i=i: mix(L(f"mg:magical_{(2, 5)[i]}", 0, .8, peak=.03, high=6000, end=.4), L("sw:swish-7", 0, .42, peak=.05), L("rp:spell_01", -6, .75, peak=.03), length=.8, room=.18) for i in range(2)],
     "magic_hit": [lambda i=i: mix(L("cb:Ice Spell Impact 5", 0, .9, peak=.015, end=.4), L(f"cb:BreakGlass_0{i + 1}", -11, .7, peak=.02, high=7000), L(f"cb:impact_punch_medium_00{i}", -3, .75, peak=.012), length=.8, room=.18) for i in range(3)],
-    "magic_blast": [lambda: mix(L("cb:Ice Spell Impact 2", 0, .75, peak=.02, end=.6), L("cb:explosion_crunch_003", -2, .85, peak=.02), L("cb:BreakGlass_03", -10, .55, peak=.03), length=1.5, room=.22, tail=.9)],
     "meteor_fall": [lambda: rising(mix(L("rp:spell_fire_03", -4, .55, cut=(.05, .9), at=0, start=.8, end=.05), L("cb:Wind Spell Impact 5", 0, .5, cut=(.05, .62), at=0, start=.9, end=.05), L("cb:low_frequency_explosion_000", -5, .7, reverse=True, cut=(.2, .9), at=0, start=.9, end=.04)), .97)],
-    "meteor_hit": [lambda: mix(L("cb:explosion_crunch_004", 0, .8, peak=.02), L("cb:low_frequency_explosion_000", 0, .8, peak=.06), L("cb:Fire Spell Impact 4", -3, .8, peak=.03, end=.6), L("cb:explosion_crunch_001", -4, .7, peak=.02), L("rp:stones_03", -12, .7, at=.22), L("cb:BreakGlass_01", -14, .5, peak=.04), length=2.6, room=.25, tail=1.3)],
     # 걸음
     "step": [lambda i=i: mix(L(f"kn:footstep0{(0, 3, 5, 6, 9)[i]}", 0, .8, peak=.012, high=2200), L("rp:stones_04", -14, .8 + .06 * i, peak=.02, high=4500, cut=(0, .2)), L("kn:cloth4", -12, .9 + .05 * i, peak=.03), length=.28) for i in range(5)],
+    # 슬롯 스킬
+    "fire_fall": [lambda i=i: rising(mix(L(f"rp:spell_fire_0{(1, 2, 4)[i]}", 0, .72, at=0), L("sw:swish-9", -4, .3, peak=.34)), .46, 1.1) for i in range(3)],
+    "fire_hit": [lambda i=i: mix(L(f"cb:explosion_crunch_00{(0, 1, 3)[i]}", 0, .9, peak=.012), L("rp:spell_fire_06", -7, .8, peak=.05), L("cb:impact_punch_heavy_002", -2, .6, peak=.015), L("rp:stones_01", -14, .8, at=.1), length=1.1, room=.14) for i in range(3)],
+    "light_shot": [lambda i=i: mix(L(string(104 + 8 * i, .28, .955), -3, high=1800), L("sw:swish-10", 0, .62, peak=.035), L("mg:magical_7", -7, 1.25, cut=(.55, 1.3), peak=.06, high=7000, end=.4)) for i in range(2)],
+    "arrow_rain": [arrow_rain],
+    "wave_shot": [lambda i=i: mix(L("sw:swish-9", 0, .34 + .05 * i, peak=.06), L("wp:sword-knife-clash-02", -9, .55 + .08 * i, peak=.03, end=.7, high=8000), L("cb:GravityBomb_01", -5, .8, peak=.02), L("rp:blade_03", -8, .55, peak=.05), length=.95, room=.2) for i in range(2)],
+    "wave_big": [lambda: mix(L("cb:explosion_crunch_004", -1, .9, peak=.03), L("sw:swish-9", 0, .22, peak=.10), L("wp:sword-knife-clash-02", -5, .42, peak=.03, end=1.2, high=7000), L("cb:GravityBomb_03", -2, .6, peak=.03), L("cb:low_frequency_explosion_001", -2, .8, peak=.06), length=2.2, room=.28, tail=1.3)],
     # 맞고 쓰러짐
     "armor_hit": [lambda i=i: mix(L(f"cb:impact_punch_medium_00{i + 1}", 0, .8, peak=.012), L(f"rp:metal_0{i + 1}", -9, .7, peak=.015, high=5000), L("kn:cloth4", -8, .9, peak=.03), length=.42) for i in range(3)],
     "hero_down": [lambda: mix(L("cb:impact_punch_heavy_004", 0, .7, peak=.02), L("kn:dropLeather", -2, .75, peak=.10), L("rp:chain_03", -11, .65, at=.08, high=5000), L("rp:metal_01", -10, .55, at=.2, high=4500), length=1.3, room=.2)],

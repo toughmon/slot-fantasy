@@ -64,7 +64,7 @@ func test_projectile_follows_moving_monster() -> void:
 	add_child_autofree(effects)
 	var view: UnitView = _view(data.monsters[0])
 	view.position = Vector2(900, 0)
-	effects.projectile(effects.arrow_texture, Vector2.ZERO, view.body_position(), 0.3, 0.5, false, view)
+	effects.projectile(effects.arrow_texture, Vector2.ZERO, view.body_position(), 0.3, 0.5, view)
 	view.position.x = 500.0
 	await wait_seconds(0.15)
 	var arrow: Sprite2D = effects.get_child(0)

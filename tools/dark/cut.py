@@ -255,15 +255,6 @@ symbol("potion", parts["potion_raw"], (186, 250), tone=.92)
 symbol("chest", parts["chest_raw"], (198, 220), tone=.95)
 
 # ---- 이펙트 ----
-x0, y0, x1, y1 = 735, 484, 1072, 776
-rgb, a = unmix(ref[y0:y1, x0:x1], clean[y0:y1, x0:x1], .10, .32)
-blade = np.zeros(a.shape, np.uint8)
-cv2.fillPoly(blade, [np.int32([(735 - x0, 560 - y0), (880 - x0, 640 - y0), (925 - x0, 684 - y0), (930 - x0, 702 - y0), (885 - x0, 776 - y0), (735 - x0, 776 - y0)])], 255)
-a *= 1 - cv2.GaussianBlur(blade.astype(np.float32) / 255, (0, 0), 5)
-sl = cv2.resize(np.dstack([rgb * a[..., None], a]), None, fx=2, fy=2, interpolation=cv2.INTER_LANCZOS4).clip(0, 1)
-save("effects/slash", sl[..., :3] / np.maximum(sl[..., 3:], 1e-3), sl[..., 3])
-save("effects/whirl", sl[..., :3] / np.maximum(sl[..., 3:], 1e-3), sl[..., 3])
-
 # 수정과 소용돌이
 x0, y0, x1, y1 = 366, 446, 506, 594
 c, b = ref[y0:y1, x0:x1], clean[y0:y1, x0:x1]
@@ -313,20 +304,6 @@ def arrow_art(w, h, shafts):
 
 a1 = arrow_art(330, 60, [(30, 170, 318)])
 put("effects/arrow", a1)
-v = arrow_art(470, 190, [(40, 250, 398), (95, 300, 448), (150, 230, 378)])
-put("effects/volley", v)
-
-# 메테오: 기존 그림을 어둡고 거친 톤으로
-import subprocess
-raw = subprocess.run(["git", "show", "HEAD:assets/images/effects/meteor.png"], cwd=ROOT, capture_output=True).stdout
-raw = subprocess.run(["git", "lfs", "smudge"], cwd=ROOT, input=raw, capture_output=True).stdout
-mt = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_UNCHANGED).astype(np.float32) / 255
-h, w = mt.shape[:2]
-l = mt[..., :3] @ np.array([.11, .59, .30], np.float32)
-g = noise(h, w, 9) * .5 + noise(h, w, (4, 30)) * .5
-rgb = l[..., None] * .55 + mt[..., :3] * .45
-rgb = np.where(l[..., None] < .62, rgb * .42, (rgb * .55 + np.array([.62, .34, .44]) * .30)) * (.55 + .8 * g[..., None])
-save("effects/meteor", rgb, mt[..., 3] * step(.16, .42, g + mt[..., 3] * .25))
 
 # 흩날리는 낙엽
 leaf = ref[848:882, 874:900]

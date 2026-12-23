@@ -6,20 +6,27 @@
 
 [sub_resource type="Resource" id="Resource_gp448"]
 script = ExtResource("1_q8plb")
-display_name = "강타"
-power = 6.0
-impact_delay = 0.3
-visual = &"slash"
+display_name = "검기"
+target = 3
+power = 3.6
+impact_delay = 0.43
+sweep_speed = 1900.0
+visual = &"wave"
 
 [sub_resource type="Resource" id="Resource_r8naq"]
 script = ExtResource("1_q8plb")
-display_name = "회전 베기"
-target = 2
-power = 20.0
-impact_delay = 0.38
+display_name = "검기 난무"
+target = 3
+power = 6.7
+hits = 3
+hit_gap = 0.4
+impact_delay = 0.53
+sweep_speed = 1900.0
+cast_time = 1.55
 guard_time = 5.0
 guard_reduction = 0.5
-visual = &"whirl"
+visual = &"wave"
+grand = true
 
 [resource]
 script = ExtResource("2_work3")

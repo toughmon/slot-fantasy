@@ -2,20 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dkog1gyl0kv25"
-path="res://.godot/imported/whirl.png-08a9fd8cdcf093b2d9fcc8012ea2dc87.ctex"
+uid="uid://dgoa0a3dhdvku"
+path.s3tc="res://.godot/imported/skill_fireball.png-02e7d01ac3e9c8a26321bc5a5b2f4ad5.s3tc.ctex"
+path.etc2="res://.godot/imported/skill_fireball.png-02e7d01ac3e9c8a26321bc5a5b2f4ad5.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
-source_file="res://assets/images/effects/whirl.png"
-dest_files=["res://.godot/imported/whirl.png-08a9fd8cdcf093b2d9fcc8012ea2dc87.ctex"]
+source_file="res://assets/images/effects/skill_fireball.png"
+dest_files=["res://.godot/imported/skill_fireball.png-02e7d01ac3e9c8a26321bc5a5b2f4ad5.s3tc.ctex", "res://.godot/imported/skill_fireball.png-02e7d01ac3e9c8a26321bc5a5b2f4ad5.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -292,12 +292,12 @@ func _cast(caster: Combatant, skill: SkillData) -> void:
 		guard_left = skill.guard_time
 		_guard_reduction = skill.guard_reduction
 	# 연타는 마지막 한 발까지 한 동작이고, 기본 공격은 동작이 끝난 뒤에 잇는다.
-	caster.busy = caster.data.attack_windup + (skill.hits - 1) * skill.hit_gap + RECOVER_TIME
-	caster.cooldown = maxf(caster.cooldown, caster.data.attack_time + (skill.hits - 1) * skill.hit_gap)
+	caster.busy = skill.busy_time(caster.data.attack_windup) + RECOVER_TIME
+	caster.cooldown = maxf(caster.cooldown, caster.busy + caster.data.attack_time - caster.data.attack_windup)
 	skill_cast.emit(caster, skill, targets)
 	for hit: int in skill.hits:
 		for target: Combatant in targets:
-			_schedule_hit(skill.impact_delay + hit * skill.hit_gap, caster, target, caster.attack * skill.power, skill)
+			_schedule_hit(skill.hit_time(hit, target.x - targets[0].x), caster, target, caster.attack * skill.power, skill)
 
 
 func targets_for(target: SkillData.Target) -> Array[Combatant]:
@@ -435,8 +435,8 @@ func _tick_pending(delta: float) -> void:
 
 func _land_hit(hit: PendingHit) -> void:
 	var target: Combatant = hit.target
-	# 연타 도중 대상이 쓰러지면 남은 타격은 다음 적에게 넘어간다.
-	if not target.is_alive() and hit.skill != null and hit.skill.hits > 1:
+	# 한 명만 노리는 연타는 대상이 쓰러지면 남은 타격이 다음 적에게 넘어간다.
+	if not target.is_alive() and hit.skill != null and hit.skill.hits > 1 and hit.skill.target in [SkillData.Target.FRONT, SkillData.Target.STRONGEST]:
 		var next: Array[Combatant] = targets_for(hit.skill.target)
 		if not next.is_empty():
 			target = next[0]

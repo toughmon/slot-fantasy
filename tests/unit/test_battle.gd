@@ -57,11 +57,42 @@ func test_meteor_hits_every_monster() -> void:
 	var hit: Dictionary = {}
 	battle.damaged.connect(func(target: Combatant, amount: int, _attacker: Combatant, skill: SkillData) -> void:
 		if skill != null:
-			hit[target] = amount)
+			hit[target] = hit.get(target, 0) + amount)
 	_apply(&"staff", 3)
-	_run_until(func() -> bool: return hit.size() == 4, 3.0)
+	_run_until(func() -> bool: return hit.size() == 4 and hit.values().min() >= 35 * 12, 6.0)
 	assert_eq(hit.size(), 4)
-	assert_eq(hit.values()[0], 35 * 12)
+	assert_eq(hit.values(), [420, 420, 420, 420], "네 번 쓸고 가며 공격력의 12배를 나눠 준다")
+
+
+func test_sweeping_skills_hit_from_left_to_right() -> void:
+	_fight()
+	for monster: Combatant in battle.monsters:
+		monster.max_hp = 100000.0
+		monster.hp = 100000.0
+	for symbol_id: StringName in [&"sword", &"staff"]:
+		var clock: Array[float] = [0.0]
+		var first: Dictionary = {}
+		var where: Dictionary = {}
+		var cast := func(_c: Combatant, _s: SkillData, targets: Array[Combatant]) -> void:
+			clock[0] = 0.0
+			for target: Combatant in targets:
+				where[target] = target.x
+		var land := func(target: Combatant, _a: int, _by: Combatant, skill: SkillData) -> void:
+			if skill != null and not first.has(target):
+				first[target] = clock[0]
+		battle.skill_cast.connect(cast)
+		battle.damaged.connect(land)
+		_apply(symbol_id, 3)
+		_run_until(func() -> bool:
+			clock[0] += STEP
+			return first.size() == 4, 6.0)
+		battle.skill_cast.disconnect(cast)
+		battle.damaged.disconnect(land)
+		assert_eq(first.keys(), battle.monsters, "앞에 선 몬스터부터 차례로 맞는다")
+		var skill: SkillData = data.slot_table.find(symbol_id).triple_skill
+		for monster: Combatant in first:
+			assert_almost_eq(first[monster], skill.hit_time(0, where[monster] - where[battle.monsters[0]]), 0.05, "이펙트가 지나가는 때에 맞는다")
+		_run_until(func() -> bool: return battle._pending.is_empty(), 5.0)
 
 
 func test_skill_waits_until_monsters_are_in_range() -> void:
@@ -74,7 +105,7 @@ func test_skill_waits_until_monsters_are_in_range() -> void:
 	assert_eq(casts.size(), 1)
 
 
-func test_whirl_halves_damage_taken() -> void:
+func test_triple_sword_halves_damage_taken() -> void:
 	_fight()
 	_apply(&"sword", 3)
 	# 앞선 공격 동작이 끝난 뒤에 나간다.
@@ -197,7 +228,7 @@ func test_each_attack_finishes_before_the_next_starts() -> void:
 		free_at[who] = clock[0] + busy
 	battle.attack_started.connect(func(who: Combatant, _t: Combatant, windup: float, _tr: float) -> void: begin.call(who, windup))
 	battle.skill_cast.connect(func(who: Combatant, skill: SkillData, _t: Array[Combatant]) -> void:
-		begin.call(who, who.data.attack_windup + (skill.hits - 1) * skill.hit_gap))
+		begin.call(who, skill.busy_time(who.data.attack_windup)))
 	for i: int in 60 * 60:
 		if i % 120 == 0:
 			_apply([&"sword", &"bow", &"staff"][i / 120 % 3], 2 + i / 120 % 2)
