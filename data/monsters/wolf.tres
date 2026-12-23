@@ -14,5 +14,5 @@ frames = ExtResource("1_xqu5j")
 foot = Vector2(227, 240)
 frame_height = 178.0
 attack_windup = 0.3
-color = Color(0.6627451, 0.24705882, 0.15686275, 1)
+color = Color(0.427451, 0.509804, 0.705882, 1)
 height = 178.0

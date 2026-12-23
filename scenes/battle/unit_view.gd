@@ -6,15 +6,33 @@ const INK := Color("0d0a09")
 const BAR_BACK := Color("231e1c")
 const BAR_EDGE := Color("6b5b4a")
 const BAR_FILL := Color("a93f28")
+const BAR_LOST := Color("f0ddb4")
 const BAR_SIZE := Vector2(90, 9)
 ## 연달아 맞을 때 피격 동작을 다시 하기까지(초)
-const HURT_GAP: float = 0.7
+const HURT_GAP: float = 0.4
+## 다시 환하게 번쩍이기까지(초)
+const FLASH_GAP: float = 0.35
+const FLASH: Shader = preload("res://scenes/battle/flash.gdshader")
+## 밀려났다가 제자리로 돌아오는 용수철의 세기
+const PUSH_SPRING: float = 21.0
+## 이 키의 몬스터를 기준으로 클수록 덜 밀린다.
+const PUSH_HEIGHT: float = 190.0
 
 var unit: Combatant
 var running: bool = false
 var guarded: bool = false
 
 var _shown_ratio: float = 1.0
+## 방금 깎인 만큼을 잠깐 밝게 남긴다.
+var _lost_ratio: float = 1.0
+var _lost_wait: float = 0.0
+var _push: float = 0.0
+var _push_speed: float = 0.0
+var _freeze_left: float = 0.0
+var _base_scale: Vector2 = Vector2.ONE
+var _flash := ShaderMaterial.new()
+var _flash_tween: Tween
+var _flash_wait: float = 0.0
 var _height: float = 0.0
 var _hurt_wait: float = 0.0
 var _down: bool = false
@@ -30,19 +48,26 @@ func setup(combatant: Combatant) -> void:
 	_height = unit.data.height
 	_sprite.sprite_frames = unit.data.frames
 	_sprite.offset = -unit.data.foot
-	_sprite.scale = Vector2.ONE * _height / unit.data.frame_height
+	_base_scale = Vector2.ONE * _height / unit.data.frame_height
+	_sprite.scale = _base_scale
+	_flash.shader = FLASH
+	_sprite.material = _flash
 	_sprite.play(&"run")
 	# 같은 몬스터가 똑같이 움직이지 않게 시작 프레임을 흩뜨린다.
 	_sprite.frame = randi() % _sprite.sprite_frames.get_frame_count(&"run")
 
 
 func _process(delta: float) -> void:
+	_react(delta)
 	if unit == null:
 		return
 	_time += delta
 	_hurt_wait -= delta
 	position.x = unit.x
-	_shown_ratio = lerpf(_shown_ratio, unit.hp_ratio(), 1.0 - exp(-14.0 * delta))
+	_shown_ratio = lerpf(_shown_ratio, unit.hp_ratio(), 1.0 - exp(-26.0 * delta))
+	_lost_wait -= delta
+	if _lost_wait <= 0.0 or _lost_ratio < _shown_ratio:
+		_lost_ratio = maxf(_shown_ratio, move_toward(_lost_ratio, _shown_ratio, 1.6 * delta))
 	_update_loop()
 	_dust.emitting = running and unit.data.id != &"wraith"
 	queue_redraw()
@@ -68,6 +93,11 @@ func body_position() -> Vector2:
 	return global_position + Vector2(0, -_height * 0.5)
 
 
+## 무기가 닿는 지점: 몸 앞쪽에서 조금씩 어긋난다.
+func hit_position() -> Vector2:
+	return body_position() + Vector2(-_height * 0.16, randf_range(-0.12, 0.10) * _height)
+
+
 func top_position() -> Vector2:
 	return global_position + Vector2(0, -_height - 64.0)
 
@@ -85,8 +115,62 @@ func attack() -> void:
 
 ## 때리고 맞는 순간 아주 잠깐 멈춰 무게를 싣는다.
 func freeze(seconds: float) -> void:
+	_freeze_left = maxf(_freeze_left, seconds)
 	_sprite.speed_scale = 0.0
-	get_tree().create_timer(seconds).timeout.connect(func() -> void: _sprite.speed_scale = 1.0)
+
+
+## 맞은 반응: 번쩍이고 뒤로 밀리며 젖혀진다. strength는 밀리는 거리(px).
+func struck(strength: float, color: Color) -> void:
+	hurt()
+	_lost_wait = 0.22
+	_push_speed += strength * clampf(PUSH_HEIGHT / _height, 0.35, 1.0) * PUSH_SPRING * exp(1.0)
+	_flash.set_shader_parameter(&"color", color.lerp(Color.WHITE, 0.72))
+	# 셋이 연달아 때려도 계속 하얗게 깜빡이지 않게, 잇따른 번쩍임은 약하게 한다.
+	var peak: float = 0.35 if _flash_wait > 0.0 else 0.95
+	_flash_wait = FLASH_GAP
+	if _flash_tween != null:
+		_flash_tween.kill()
+	_flash_tween = create_tween()
+	_flash_tween.tween_method(_set_flash, peak, peak * 0.85, 0.05)
+	_flash_tween.tween_method(_set_flash, peak * 0.55, 0.0, 0.14)
+
+
+## 화살이 잠시 박혀 있다가 사라진다.
+func stick(texture: Texture2D, size: float) -> void:
+	var arrow := Sprite2D.new()
+	arrow.texture = texture
+	arrow.offset.x = -texture.get_width() * 0.36
+	arrow.rotation = randf_range(-0.16, 0.22)
+	arrow.scale = Vector2.ONE * size / _base_scale
+	_sprite.add_child(arrow)
+	arrow.global_position = hit_position()
+	var tween: Tween = arrow.create_tween()
+	tween.tween_interval(0.9)
+	tween.tween_property(arrow, "modulate:a", 0.0, 0.25)
+	tween.tween_callback(arrow.queue_free)
+
+
+func _set_flash(amount: float) -> void:
+	_flash.set_shader_parameter(&"amount", amount)
+
+
+func _react(delta: float) -> void:
+	_flash_wait -= delta
+	if _freeze_left > 0.0:
+		_freeze_left -= delta
+		# 멈춘 동안에는 밀리지 않고 부르르 떤다.
+		_sprite.position.x = _push + (randf_range(-5.0, 5.0) if _push_speed > 0.0 else 0.0)
+		if _freeze_left > 0.0:
+			return
+		_sprite.speed_scale = 1.0
+	# 출렁이지 않고 돌아오는 용수철. 화면 주사율이 달라도 밀리는 거리가 같다.
+	var pull: float = (_push_speed + PUSH_SPRING * _push) * delta
+	var fade: float = exp(-PUSH_SPRING * delta)
+	_push = (_push + pull) * fade
+	_push_speed = (_push_speed - PUSH_SPRING * pull) * fade
+	_sprite.position.x = _push
+	_sprite.rotation = clampf(_push * 0.0042, -0.3, 0.3)
+	_sprite.scale = _base_scale * Vector2(1.0 - _push * 0.0016, 1.0 + _push * 0.0010)
 
 
 func hurt() -> void:
@@ -108,6 +192,8 @@ func vanish() -> void:
 	_dust.emitting = false
 	queue_redraw()
 	_sprite.play(&"down")
+	for arrow: Node in _sprite.get_children():
+		arrow.queue_free()
 	var tween: Tween = create_tween()
 	tween.tween_interval(0.55)
 	tween.tween_property(self, "modulate:a", 0.0, 0.3)
@@ -138,6 +224,7 @@ func _draw() -> void:
 	var bar := Rect2(Vector2(-BAR_SIZE.x / 2.0, -_height - 30.0), BAR_SIZE)
 	draw_rect(bar.grow(1.5), INK)
 	draw_rect(bar, BAR_BACK)
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * _lost_ratio, bar.size.y)), BAR_LOST)
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * _shown_ratio, bar.size.y)), BAR_FILL)
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * _shown_ratio, 2.5)), BAR_FILL.lightened(0.25))
 	draw_rect(bar.grow(1.5), Color(BAR_EDGE, 0.7), false, 1.0)

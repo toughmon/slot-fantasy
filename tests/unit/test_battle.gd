@@ -55,8 +55,8 @@ func test_meteor_hits_every_monster() -> void:
 		monster.max_hp = 100000.0
 		monster.hp = 100000.0
 	var hit: Dictionary = {}
-	battle.damaged.connect(func(target: Combatant, amount: int, from_skill: bool) -> void:
-		if from_skill:
+	battle.damaged.connect(func(target: Combatant, amount: int, _attacker: Combatant, skill: SkillData) -> void:
+		if skill != null:
 			hit[target] = amount)
 	_apply(&"staff", 3)
 	_run_until(func() -> bool: return hit.size() == 4, 3.0)
@@ -80,7 +80,7 @@ func test_whirl_halves_damage_taken() -> void:
 	battle.tick(STEP)
 	var hero: Combatant = battle.party[0]
 	hero.hp = hero.max_hp
-	battle._damage(hero, 100.0, false)
+	battle._damage(hero, 100.0)
 	assert_eq(hero.hp, hero.max_hp - 50.0)
 
 
@@ -106,7 +106,7 @@ func test_wipe_returns_to_previous_stage_with_full_health() -> void:
 	battle.stage = 5
 	_fight()
 	for hero: Combatant in battle.party:
-		battle._damage(hero, 100000.0, false)
+		battle._damage(hero, 100000.0)
 	assert_eq(battle.phase, BattleState.Phase.WIPED)
 	assert_true(_run_until(func() -> bool: return battle.phase != BattleState.Phase.WIPED, 5.0))
 	assert_eq(battle.stage, 4)
@@ -156,3 +156,13 @@ func test_ogre_appears_at_most_once_per_wave() -> void:
 		assert_lt(ogres, 2)
 		seen += ogres
 	assert_gt(seen, 0)
+
+
+func test_damage_tells_who_hit_and_with_what() -> void:
+	var seen: Dictionary = {}
+	battle.damaged.connect(func(target: Combatant, _amount: int, attacker: Combatant, skill: SkillData) -> void:
+		if not target.is_hero:
+			seen[(attacker.data as CharacterData).symbol_id] = skill)
+	_run_until(func() -> bool: return seen.size() == 3, 20.0)
+	assert_eq(seen.size(), 3, "검, 활, 지팡이가 모두 때린다")
+	assert_eq(seen.values(), [null, null, null], "기본 공격에는 스킬이 없다")

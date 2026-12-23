@@ -6,7 +6,8 @@ signal monster_spawned(monster: Combatant)
 ## 공격 동작 시작. windup초 뒤 무기가 닿거나 투사체가 떠나고, travel초 더 날아가 맞는다.
 signal attack_started(attacker: Combatant, target: Combatant, windup: float, travel: float)
 signal skill_cast(caster: Combatant, skill: SkillData, targets: Array[Combatant])
-signal damaged(target: Combatant, amount: int, from_skill: bool)
+## attacker는 때린 쪽, skill은 기본 공격이면 null
+signal damaged(target: Combatant, amount: int, attacker: Combatant, skill: SkillData)
 signal healed(target: Combatant, amount: int)
 signal died(unit: Combatant)
 signal revived(unit: Combatant)
@@ -55,6 +56,7 @@ var _queued_skills: Array[SkillCast] = []
 ## 잠시 뒤 들어갈 타격
 class PendingHit:
 	var left: float
+	var attacker: Combatant
 	var target: Combatant
 	var amount: float
 	var skill: SkillData
@@ -241,7 +243,7 @@ func _tick_boss(delta: float) -> void:
 		boss_slammed.emit(boss)
 		for hero: Combatant in party:
 			if hero.is_alive():
-				_schedule_hit(boss.data.attack_windup, hero, boss.attack, null)
+				_schedule_hit(boss.data.attack_windup, boss, hero, boss.attack, null)
 	if boss_time_left <= 0.0:
 		_wipe()
 
@@ -249,7 +251,7 @@ func _tick_boss(delta: float) -> void:
 func _start_attack(attacker: Combatant, target: Combatant, travel: float) -> void:
 	var windup: float = attacker.data.attack_windup
 	attack_started.emit(attacker, target, windup, travel)
-	_schedule_hit(windup + travel, target, attacker.attack, null)
+	_schedule_hit(windup + travel, attacker, target, attacker.attack, null)
 
 
 func _cast_queued_skills() -> void:
@@ -271,7 +273,7 @@ func _cast(caster: Combatant, skill: SkillData) -> void:
 	skill_cast.emit(caster, skill, targets)
 	for hit: int in skill.hits:
 		for target: Combatant in targets:
-			_schedule_hit(skill.impact_delay + hit * skill.hit_gap, target, caster.attack * skill.power, skill)
+			_schedule_hit(skill.impact_delay + hit * skill.hit_gap, caster, target, caster.attack * skill.power, skill)
 
 
 func targets_for(target: SkillData.Target) -> Array[Combatant]:
@@ -297,14 +299,14 @@ func targets_for(target: SkillData.Target) -> Array[Combatant]:
 	return found
 
 
-func _damage(target: Combatant, amount: float, from_skill: bool) -> void:
+func _damage(target: Combatant, amount: float, attacker: Combatant = null, skill: SkillData = null) -> void:
 	if not target.is_alive():
 		return
 	if target.is_hero and guard_left > 0.0:
 		amount *= 1.0 - _guard_reduction
 	var dealt: int = maxi(1, roundi(amount))
 	target.hp = maxf(0.0, target.hp - dealt)
-	damaged.emit(target, dealt, from_skill)
+	damaged.emit(target, dealt, attacker, skill)
 	if target.is_alive():
 		return
 	died.emit(target)
@@ -385,9 +387,10 @@ func _front_hero() -> Combatant:
 	return null
 
 
-func _schedule_hit(delay: float, target: Combatant, amount: float, skill: SkillData) -> void:
+func _schedule_hit(delay: float, attacker: Combatant, target: Combatant, amount: float, skill: SkillData) -> void:
 	var hit := PendingHit.new()
 	hit.left = delay
+	hit.attacker = attacker
 	hit.target = target
 	hit.amount = amount
 	hit.skill = skill
@@ -411,4 +414,4 @@ func _land_hit(hit: PendingHit) -> void:
 		var next: Array[Combatant] = targets_for(hit.skill.target)
 		if not next.is_empty():
 			target = next[0]
-	_damage(target, hit.amount, hit.skill != null)
+	_damage(target, hit.amount, hit.attacker, hit.skill)

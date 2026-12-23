@@ -1,0 +1,200 @@
+"""맞는 순간의 이펙트를 먹 붓질풍 프레임 시트로 굽는다.
+
+밝기는 색이 아니라 단계다: 0 먹, 0.5 몬스터의 색, 1 밝은 심지. 색은 impact.gdshader가 입힌다.
+실행: python tools/dark/impacts.py [cut pierce arcane crush]   (모두 왼쪽에서 오른쪽으로 때리는 방향)
+"""
+import sys
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+OUT = Path(__file__).resolve().parents[2] / "assets/images/effects"
+FRAMES, COLS = 12, 4
+SS = 2  # 크게 그려 줄인다.
+
+
+def smooth(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def out(t, k=4):
+    return 1 - (1 - np.clip(t, 0, 1)) ** k
+
+
+class Frame:
+    def __init__(self, w, h, center, seed):
+        self.w, self.h = w * SS, h * SS
+        self.c = np.array(center, float) * SS
+        y, x = np.mgrid[0:self.h, 0:self.w].astype(np.float32)
+        self.x, self.y = x - self.c[0], y - self.c[1]
+        self.v = np.zeros((self.h, self.w), np.float32)
+        self.a = np.zeros((self.h, self.w), np.float32)
+        r = np.random.default_rng(seed)
+        big = lambda n: cv2.resize(r.random((max(2, self.h // n), max(2, self.w // n))).astype(np.float32), (self.w, self.h), interpolation=cv2.INTER_CUBIC)
+        self.grain = np.clip(.55 * big(28) + .30 * big(12) + .15 * big(5), 0, 1)
+
+    def over(self, v, a):
+        a = np.clip(a, 0, 1)
+        self.v = v * a + self.v * (1 - a)
+        self.a = a + self.a * (1 - a)
+
+    def splash(self, t, radius, rng, spikes, aim=None, cone=np.pi, body=.34, hole=.22, narrow=1.0, squash=1.0, wild=0.0):
+        """삐죽하게 튀는 먹 얼룩. 가운데부터 비어 가며 끝만 남아 흩어진다."""
+        radius *= SS
+        x, y = self.x, self.y / squash
+        rho, th = np.hypot(x, y), np.arctan2(-y, x)
+        reach = np.full_like(rho, body)
+        base = 0 if aim is None else aim
+        for k in range(spikes):
+            a = base + (2 * (k + rng.uniform(.1, .9)) / spikes - 1) * cone + wild * rng.normal()
+            d = np.abs((th - a + np.pi) % (2 * np.pi) - np.pi)
+            wide = rng.uniform(.07, .19) * narrow
+            reach = np.maximum(reach, rng.uniform(.5 - .32 * min(1, wild * 2), 1.0) ** .8 * np.clip(1 - d / wide, 0, 1) ** .75)
+        edge = radius * out(.16 + t * .9) * reach * (.86 + .28 * self.grain)
+        d = edge - rho
+        q = rho / np.maximum(edge, 1)
+        v = 1.10 - .85 * smooth(.12, .80, q) - .95 * smooth(.06, .62, t) + .50 * (self.grain - .5)
+        v = np.clip(v, .42 * (1 - t), 1) * (.35 + .65 * smooth(0, 6 * SS, d))
+        # 먹이 마르듯 얼룩덜룩하게 지워지고 바깥 끝이 가장 늦게 남는다.
+        gone = 1.25 * smooth(hole, 1.0, t)
+        keep = smooth(gone - .10, gone + .08, .85 * self.grain + .42 * np.clip(rho / radius, 0, 1) + .04) if t > hole else 1.0
+        self.over(v, smooth(-1.0 * SS, 1.0 * SS, d) * keep)
+
+    def drops(self, t, rng, n, reach, size, aim=None, cone=np.pi, fall=60, start=.12):
+        """튀어 나가 떨어지는 방울"""
+        base = 0 if aim is None else aim
+        for _ in range(n):
+            a = base + rng.uniform(-1, 1) * cone
+            far, s, late = rng.uniform(.35, 1.0) * reach * SS, rng.uniform(.4, 1.0) ** 1.6 * size * SS, rng.uniform(0, .12)
+            tone = rng.uniform(.22, .55)
+            k = np.clip((t - late) / (1 - late), 0, 1)
+            if t < late:
+                continue
+            pos = lambda q: np.array([np.cos(a) * far * (start + (1 - start) * out(q, 3)), -np.sin(a) * far * (start + (1 - start) * out(q, 3)) + fall * SS * q * q])
+            p1, p0 = pos(k), pos(max(0, k - .13))
+            r1 = s * (1 - .75 * smooth(.45, 1, k))
+            if r1 < .5:
+                continue
+            m = r1 + 3 * SS
+            lo = np.floor(np.minimum(p0, p1) + self.c - m).astype(int)
+            hi = np.ceil(np.maximum(p0, p1) + self.c + m).astype(int)
+            x0, y0, x1, y1 = max(0, lo[0]), max(0, lo[1]), min(self.w, hi[0]), min(self.h, hi[1])
+            if x0 >= x1 or y0 >= y1:
+                continue
+            w = np.s_[y0:y1, x0:x1]
+            px, py = self.x[w], self.y[w]
+            v = p1 - p0
+            u = np.clip(((px - p0[0]) * v[0] + (py - p0[1]) * v[1]) / max(1e-3, v @ v), 0, 1)
+            d = r1 * (.25 + .75 * u) - np.hypot(px - p0[0] - v[0] * u, py - p0[1] - v[1] * u)
+            al = smooth(-.7 * SS, .7 * SS, d)
+            val = (tone + .22 * (1 - k)) * (.4 + .6 * smooth(0, 3.2 * SS, d))
+            self.v[w] = val * al + self.v[w] * (1 - al)
+            self.a[w] = al + self.a[w] * (1 - al)
+
+    def blade(self, t, length, width, angle, bend=.10, tone=1.0):
+        """칼이 베고 지나간 틈. 한쪽 끝에서 벌어져 반대쪽으로 닫힌다."""
+        L, W = length * SS / 2, width * SS / 2
+        c, s = np.cos(angle), np.sin(angle)
+        u, n = (self.x * c - self.y * s) / L, (self.x * s + self.y * c)
+        n = n + bend * L * (u * u - .35)
+        head, tail = -1.05 + 2.1 * out(t / .16 + .35, 2), -1.05 + 2.1 * smooth(.22, .95, t)
+        streak = cv2.resize(np.random.default_rng(5).random((64, 6)).astype(np.float32), (self.w, self.h), interpolation=cv2.INTER_CUBIC)
+        w = W * np.clip(1 - u * u, 0, 1) ** 1.25 * (1 - .72 * smooth(.12, .9, t)) * (.80 + .40 * self.grain)
+        w = w * smooth(head + .02, head - .25, u) * smooth(tail - .02, tail + .35, u)
+        d = w - np.abs(n)
+        q = np.abs(n) / np.maximum(w, 1)
+        v = (tone - .62 * smooth(.25, .78, q + .45 * (streak - .5)) - .25 * t) * (.25 + .75 * smooth(0, 5 * SS, d))
+        dry = smooth(.10, .34, streak * .7 + self.grain * .5 + .35 * (1 - q) - .55 * smooth(.35, 1, t))
+        self.over(v, smooth(-.9 * SS, .9 * SS, d) * (w > 1) * dry)
+
+    def ring(self, t, radius, thick, squash=1.0, twist=0.0, seed=3, tone=.72, gap=0.0):
+        """마른 붓으로 휘두른 듯 가닥가닥 갈라지는 충격파"""
+        x, y = self.x, self.y / squash
+        rho, th = np.hypot(x, y), np.arctan2(y, x)
+        r = np.random.default_rng(seed)
+        n, m = 40, 26
+        tex = r.random((m, n)).astype(np.float32)
+        tex = cv2.resize(np.hstack([tex, tex, tex]), (n * 3 * 8, m * 8), interpolation=cv2.INTER_CUBIC)
+        R = radius * SS * (.22 + .78 * out(t, 3)) * (1 + .05 * np.sin(2 * th + seed) + .03 * np.sin(5 * th + seed * 2))
+        half = thick * SS * (.55 + .9 * out(t, 2))
+        u = (rho - R) / half  # -1 안쪽 ~ 1 바깥쪽
+        a = ((th + np.pi) / (2 * np.pi) + twist * t + .05 * twist * u) % 1.0
+        hair = cv2.remap(tex, np.float32((1 + a) * n * 8), np.float32(np.clip(.5 + .46 * u, 0, 1) * (m * 8 - 1)), cv2.INTER_LINEAR)
+        sweep = .5 + .5 * np.sin(2 * np.pi * a * 2 + seed)  # 붓을 눌렀다 뗀 두 획
+        body = smooth(1.0, .35, np.abs(u + .25)) * (.35 + .65 * sweep)
+        gone = .34 + gap + (.75 - gap) * smooth(.12, 1, t)  # gap이 클수록 획이 끊긴다.
+        al = smooth(gone, gone + .16, .62 * hair + .62 * body)
+        v = np.clip(tone * (1.15 - .9 * t) - .35 * np.abs(u) + .35 * (hair - .5), .08, 1)
+        self.over(v, al * .92 * smooth(1.0, .8, np.abs(u)))
+
+    def shards(self, t, rng, n, reach, size):
+        """돌면서 튀는 수정 조각"""
+        for k in range(n):
+            a = 2 * np.pi * (k + rng.uniform(0, .8)) / n
+            far, s, spin = rng.uniform(.5, 1.0) * reach * SS, rng.uniform(.5, 1) * size * SS, a + rng.uniform(-3, 3) * t
+            s *= 1 - smooth(.45, 1, t)
+            p = self.c + np.array([np.cos(a), -np.sin(a)]) * far * (.12 + .88 * out(t, 3)) + [0, 30 * SS * t * t]
+            f, g = np.array([np.cos(spin), -np.sin(spin)]) * s, np.array([np.sin(spin), np.cos(spin)]) * s * .24
+            if s < 1.5:
+                continue
+            for pts, v in (((p + f * 1.12, p + g * 1.2, p - f * .7, p - g * 1.2), .12), ((p + f, p + g, p - f * .6), .46), ((p + f, p - g * .8, p - f * .6), .60 + .35 * (1 - t))):
+                m = np.zeros((self.h, self.w), np.uint8)
+                cv2.fillPoly(m, [np.int32(np.round(np.array(pts) * 16))], 255, cv2.LINE_AA, 4)
+                self.over(np.float32(v), m.astype(np.float32) / 255)
+
+    def done(self):
+        v, a = (cv2.resize(m, (self.w // SS, self.h // SS), interpolation=cv2.INTER_AREA) for m in (self.v, self.a))
+        g = np.uint8(np.clip(v / np.maximum(a, 1e-3), 0, 1) * 255)
+        return np.dstack([g, g, g, np.uint8(np.clip(a, 0, 1) * 255)])
+
+
+def cut(t, seed):
+    f = Frame(460, 340, (200, 170), seed)
+    r = lambda k: np.random.default_rng(seed * 10 + k)
+    f.splash(t, 170, r(1), 9, aim=-.15, cone=1.15, body=.20, hole=.16, narrow=.9)
+    f.drops(t, r(2), 26, 235, 9, aim=.12, cone=1.0, fall=70)
+    f.blade(t, 390, 50, -.62)
+    f.blade(max(0, t - .06), 250, 17, -.40, bend=-.05, tone=.8)
+    return f.done()
+
+
+def pierce(t, seed):
+    f = Frame(420, 260, (130, 130), seed)
+    r = lambda k: np.random.default_rng(seed * 10 + k)
+    f.splash(t, 265, r(1), 7, aim=.03, cone=.34, body=.10, hole=.18, narrow=.55)
+    f.splash(t, 105, r(3), 9, body=.24, hole=.08, narrow=.75)
+    f.drops(t, r(2), 20, 270, 7, aim=.10, cone=.42, fall=46)
+    f.drops(t, r(4), 7, 110, 5, aim=np.pi - .3, cone=.6, fall=50)
+    return f.done()
+
+
+def arcane(t, seed):
+    f = Frame(400, 400, (200, 200), seed)
+    r = lambda k: np.random.default_rng(seed * 10 + k)
+    f.ring(t, 138, 24, squash=.86, twist=.55, seed=seed, tone=.72, gap=.24)
+    f.splash(t, 192, r(1), 13, body=.15, hole=.06, narrow=.6, wild=.45)
+    f.shards(t, r(2), 11, 190, 27)
+    f.drops(t, r(3), 34, 192, 5, aim=.2, cone=2.4, fall=30)
+    return f.done()
+
+
+def crush(t, seed):
+    f = Frame(620, 520, (310, 290), seed)
+    r = lambda k: np.random.default_rng(seed * 10 + k)
+    f.ring(t, 225, 34, squash=.62, twist=.2, seed=seed, tone=.5, gap=.30)
+    f.splash(t, 305, r(1), 12, aim=.45, cone=1.5, body=.10, hole=.08, narrow=.6, wild=.35)
+    f.splash(min(1, t * 1.2), 190, r(3), 8, body=.20, hole=.05, narrow=.8, wild=.6)
+    f.drops(t, r(2), 44, 310, 11, aim=.5, cone=1.1, fall=150)
+    f.drops(t, r(5), 26, 240, 7, aim=np.pi / 2, cone=2.6, fall=150)
+    return f.done()
+
+
+if __name__ == "__main__":
+    for name in sys.argv[1:] or ["cut", "pierce", "arcane", "crush"]:
+        for variant, seed in enumerate((11, 23)):
+            fs = [globals()[name](i / (FRAMES - 1) * .97, seed) for i in range(FRAMES)]
+            rows = [np.hstack(fs[i:i + COLS]) for i in range(0, FRAMES, COLS)]
+            cv2.imwrite(str(OUT / f"hit_{name}_{variant + 1}.png"), np.vstack(rows))
+        print(name, fs[0].shape[1::-1])
