@@ -9,6 +9,8 @@ signal symbol_launched(symbol: SymbolData, from: Vector2, time: float)
 const STOP_GAP: float = 0.3
 ## 맞은 그림이 빛난 뒤 날아가기까지(초)
 const CELEBRATE_TIME: float = 0.28
+## 뒤에 멈추는 릴일수록 멈추는 소리가 높아진다.
+const STOP_PITCH: float = 0.09
 
 @export var gem_full: Texture2D
 @export var gem_empty: Texture2D
@@ -45,10 +47,13 @@ func _on_spin_started(result: SlotResult) -> void:
 	if _sequence != null:
 		_sequence.kill()
 	_sequence = create_tween().set_parallel()
+	Sound.play(&"reel_spin")
 	for i: int in _reels.size():
 		_reels[i].start()
 		var wait: float = _machine.logic.table.spin_time - (_reels.size() - 1 - i) * STOP_GAP
-		_sequence.tween_callback(_reels[i].stop.bind(result.reels[i])).set_delay(wait - 0.02)
+		_sequence.tween_callback(func() -> void:
+			_reels[i].stop(result.reels[i])
+			Sound.play(&"reel_stop", 0.0, 1.0 + i * STOP_PITCH)).set_delay(wait - 0.02)
 
 
 func _on_spin_stopped(result: SlotResult) -> void:
@@ -57,6 +62,7 @@ func _on_spin_stopped(result: SlotResult) -> void:
 		for reel: Reel in _reels:
 			reel.rest()
 		return
+	Sound.play(&"match_three" if result.match_count == 3 else &"match_two")
 	var flight: float = _machine.logic.table.effect_delay - CELEBRATE_TIME
 	if _sequence != null:
 		_sequence.kill()
@@ -81,5 +87,6 @@ func _show_luck() -> void:
 		_gems[i].texture = texture
 		_gems[i].modulate.a = 1.0 if filled else 0.85
 		if filled:
+			Sound.play(&"luck", 0.0, 1.0 + i * 0.05)
 			_gems[i].scale = Vector2.ONE * 0.85
 			create_tween().tween_property(_gems[i], "scale", Vector2.ONE * 0.5, 0.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)

@@ -200,7 +200,7 @@ func _pick_wave() -> Array[MonsterData]:
 
 func _move_monsters(delta: float) -> void:
 	var scroll: float = SCROLL_SPEED if is_scrolling() else 0.0
-	var front_hero: Combatant = _front_hero()
+	var front_hero: Combatant = front_hero()
 	var edge: float = (party[0] if front_hero == null else front_hero).x + MELEE_GAP
 	for monster: Combatant in monsters:
 		var data := monster.data as MonsterData
@@ -243,7 +243,7 @@ func _tick_attacks(delta: float) -> void:
 		if not monster.arrived:
 			continue
 		monster.cooldown = maxf(0.0, monster.cooldown - delta)
-		var target: Combatant = _front_hero()
+		var target: Combatant = front_hero()
 		if target == null or not _can_act(monster) or monster.cooldown > 0.0:
 			continue
 		monster.cooldown = monster.attack_interval
@@ -335,7 +335,7 @@ func _damage(target: Combatant, amount: float, attacker: Combatant = null, skill
 		return
 	died.emit(target)
 	if target.is_hero:
-		if _front_hero() == null:
+		if front_hero() == null:
 			_wipe()
 	else:
 		monsters.erase(target)
@@ -406,7 +406,7 @@ func _front_monster() -> Combatant:
 	return null if monsters.is_empty() else monsters[0]
 
 
-func _front_hero() -> Combatant:
+func front_hero() -> Combatant:
 	for hero: Combatant in party:
 		if hero.is_alive():
 			return hero

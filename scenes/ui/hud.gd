@@ -24,8 +24,11 @@ var _progress: float = 0.0
 
 
 func _ready() -> void:
-	for button: TextureButton in [$Root/Settings, $Root/Upgrade, $Root/Equipment, $Root/Slot]:
+	$Root/Settings.pressed.connect(($SettingsPanel as SettingsPanel).open)
+	for button: TextureButton in [$Root/Upgrade, $Root/Equipment, $Root/Slot]:
 		button.pressed.connect(unfinished_pressed.emit)
+		button.pressed.connect(Sound.play.bind(&"click"))
+	for button: TextureButton in [$Root/Settings, $Root/Upgrade, $Root/Equipment, $Root/Slot]:
 		button.mouse_entered.connect(button.set_modulate.bind(HOVER))
 		button.mouse_exited.connect(button.set_modulate.bind(Color.WHITE))
 		button.button_down.connect(button.set_modulate.bind(PRESSED))

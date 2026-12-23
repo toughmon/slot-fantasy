@@ -2,6 +2,9 @@ class_name UnitView
 extends Node2D
 ## 캐릭터나 몬스터 하나를 그린다. 원점은 발 위치.
 
+## 달리는 발이 땅에 닿았다.
+signal stepped
+
 const INK := Color("0d0a09")
 const BAR_BACK := Color("231e1c")
 const BAR_EDGE := Color("6b5b4a")
@@ -52,6 +55,7 @@ func setup(combatant: Combatant) -> void:
 	_sprite.scale = _base_scale
 	_flash.shader = FLASH
 	_sprite.material = _flash
+	_sprite.frame_changed.connect(_on_frame_changed)
 	_sprite.play(&"run")
 	# 같은 몬스터가 똑같이 움직이지 않게 시작 프레임을 흩뜨린다.
 	_sprite.frame = randi() % _sprite.sprite_frames.get_frame_count(&"run")
@@ -151,6 +155,12 @@ func stick(texture: Texture2D, size: float) -> void:
 	tween.tween_interval(0.9)
 	tween.tween_property(arrow, "modulate:a", 0.0, 0.25)
 	tween.tween_callback(arrow.queue_free)
+
+
+## 달리기 동작은 한 바퀴에 두 번, 처음과 가운데 프레임에서 발을 디딘다.
+func _on_frame_changed() -> void:
+	if running and _sprite.animation == &"run" and _sprite.frame % (_sprite.sprite_frames.get_frame_count(&"run") / 2) == 0:
+		stepped.emit()
 
 
 func _set_flash(amount: float) -> void:

@@ -10,6 +10,7 @@
 [ext_resource type="Texture2D" path="res://assets/images/hud/button_upgrade.png" id="8"]
 [ext_resource type="Texture2D" path="res://assets/images/hud/button_equipment.png" id="9"]
 [ext_resource type="Texture2D" path="res://assets/images/hud/button_slot.png" id="10"]
+[ext_resource type="PackedScene" path="res://scenes/ui/settings_panel.tscn" id="20"]
 
 [sub_resource type="Gradient" id="line"]
 offsets = PackedFloat32Array(0, 0.5, 1)
@@ -225,3 +226,6 @@ offset_bottom = -16.0
 texture_normal = ExtResource("10")
 ignore_texture_size = true
 stretch_mode = 0
+
+[node name="SettingsPanel" parent="." instance=ExtResource("20")]
+visible = false

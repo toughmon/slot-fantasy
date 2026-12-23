@@ -220,7 +220,7 @@ func test_knight_only_swings_when_the_blade_reaches() -> void:
 	assert_gt(depth.min(), 50.0, "칼끝이 몸속으로 50px 넘게 들어간다")
 
 
-func test_monsters_close_in_when_the_front_hero_falls() -> void:
+func test_monsters_close_in_when_thefront_hero_falls() -> void:
 	_fight()
 	for hero: Combatant in battle.party:
 		hero.attack = 0.0

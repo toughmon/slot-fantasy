@@ -16,6 +16,10 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 run/max_fps=60
 config/icon="res://assets/icon/icon.png"
 
+[autoload]
+
+Sound="*res://scenes/audio/sound.gd"
+
 [debug]
 
 gdscript/warnings/untyped_declaration=1
