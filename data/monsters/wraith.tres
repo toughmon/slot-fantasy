@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="MonsterData" format=3]
+
+[ext_resource type="SpriteFrames" path="res://data/sprites/wraith.tres" id="1_38ar7"]
+[ext_resource type="Script" path="res://core/monster_data.gd" id="1_h1tco"]
+
+[resource]
+script = ExtResource("1_h1tco")
+attack_scale = 1.1
+coin_scale = 1.1
+speed = 340.0
+first_stage = 2
+width = 190.0
+id = &"wraith"
+display_name = "망령 늑대"
+frames = ExtResource("1_38ar7")
+foot = Vector2(192, 396)
+frame_height = 215.0
+attack_windup = 0.3
+color = Color(0.6627451, 0.24705882, 0.15686275, 1)
+height = 215.0

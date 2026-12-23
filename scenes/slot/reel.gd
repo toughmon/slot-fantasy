@@ -2,10 +2,10 @@ class_name Reel
 extends Node2D
 ## 릴 하나. 창이나 테두리 없이 그림만 위아래로 흐르며 끝에서 옅어진다.
 
-const SPACING: float = 150.0
+const SPACING: float = 205.0
 const SPEED: float = 1900.0
-const FADE_DISTANCE: float = 150.0
-const SYMBOL_SCALE: float = 0.6
+const FADE_DISTANCE: float = 165.0
+const SYMBOL_SCALE: float = 0.5
 const IDLE_ALPHA: float = 0.9
 const GLOW: Shader = preload("res://scenes/slot/symbol_glow.gdshader")
 
@@ -77,8 +77,8 @@ func celebrate(strong: bool) -> void:
 	_kill_tween()
 	_center.position.y = 0.0
 	_tween = create_tween().set_parallel()
-	_tween.tween_method(_set_glow, 0.0, 34.0 if strong else 20.0, 0.15)
-	_tween.tween_property(_center, "scale", Vector2.ONE * SYMBOL_SCALE * (1.3 if strong else 1.12), 0.18).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	_tween.tween_method(_set_glow, 0.0, 26.0 if strong else 15.0, 0.15)
+	_tween.tween_property(_center, "scale", Vector2.ONE * SYMBOL_SCALE * (1.16 if strong else 1.07), 0.18).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 
 
 func dim() -> void:

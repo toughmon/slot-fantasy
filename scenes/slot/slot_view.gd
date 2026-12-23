@@ -31,7 +31,7 @@ func setup(machine: SlotMachine) -> void:
 	for i: int in count:
 		var gem := Sprite2D.new()
 		gem.scale = Vector2.ONE * 0.5
-		gem.position.x = (i - (count - 1) / 2.0) * 44.0
+		gem.position.x = (i - (count - 1) / 2.0) * 43.0
 		_luck.add_child(gem)
 		_gems.append(gem)
 	_show_luck()
@@ -79,7 +79,7 @@ func _show_luck() -> void:
 		if _gems[i].texture == texture:
 			continue
 		_gems[i].texture = texture
-		_gems[i].modulate.a = 1.0 if filled else 0.75
+		_gems[i].modulate.a = 1.0 if filled else 0.85
 		if filled:
-			_gems[i].scale = Vector2.ONE * 0.95
+			_gems[i].scale = Vector2.ONE * 0.85
 			create_tween().tween_property(_gems[i], "scale", Vector2.ONE * 0.5, 0.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)

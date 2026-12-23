@@ -154,7 +154,7 @@ class Rig:
         cw, ch = int(min(x1, seen.shape[1]) - x0), int(min(y1, seen.shape[0]) - y0)
         # 빈 곳을 잘라 낸 프레임을 4096 너비 안에 차곡차곡 채운다.
         info = dict(size=[cw, ch], height=self.art_height * s, foot=[float((foot[0] + self.m) * s - x0), float((foot[1] + self.m) * s - y0)], anims={})
-        placed, x, y, row_h, width = [], 0, 0, 0, 0
+        placed, x, y, row_h, page = [], 0, 0, 0, 0
         for key, frames in small.items():
             a = self.anims[key]
             regions = []
@@ -164,21 +164,25 @@ class Rig:
                 l, t, w, h = int(fx.min()), int(fy.min()), int(np.ptp(fx)) + 1, int(np.ptp(fy)) + 1
                 if x + w > 4096:
                     x, y, row_h = 0, y + row_h + 2, 0
-                placed.append((x, y, f[t:t + h, l:l + w]))
-                regions.append([x, y, w, h, l, t])
+                if y + h > 4096:
+                    x, y, row_h, page = 0, 0, 0, page + 1
+                placed.append((page, x, y, f[t:t + h, l:l + w]))
+                regions.append([x, y, w, h, l, t, page])
                 x, row_h = x + w + 2, max(row_h, h)
-                width = max(width, x)
             info["anims"][key] = dict(fps=a["fps"], loop=a["loop"], hit=a["hit"], frames=regions)
-        sheet = np.zeros((y + row_h, width, 4), np.float32)
-        for px, py, f in placed:
-            sheet[py:py + f.shape[0], px:px + f.shape[1]] = f
-        alpha = np.maximum(sheet[..., 3:], 1e-4)
-        sheet[..., :3] = np.clip(sheet[..., :3] / alpha, 0, 1)
         out = ROOT / "assets/sprites"
         out.mkdir(parents=True, exist_ok=True)
-        cv2.imwrite(str(out / f"{name}.png"), cv2.cvtColor(np.uint8(np.round(sheet * 255)), cv2.COLOR_RGBA2BGRA))
+        info["pages"] = page + 1
+        for n in range(page + 1):
+            here = [q[1:] for q in placed if q[0] == n]
+            sheet = np.zeros((max(q[1] + q[2].shape[0] for q in here), max(q[0] + q[2].shape[1] for q in here), 4), np.float32)
+            for px, py, f in here:
+                sheet[py:py + f.shape[0], px:px + f.shape[1]] = f
+            alpha = np.maximum(sheet[..., 3:], 1e-4)
+            sheet[..., :3] = np.clip(sheet[..., :3] / alpha, 0, 1)
+            cv2.imwrite(str(out / f"{name}{'' if n == 0 else f'_{n + 1}'}.png"), cv2.cvtColor(np.uint8(np.round(sheet * 255)), cv2.COLOR_RGBA2BGRA))
         (out / f"{name}.json").write_text(json.dumps(info))
-        print(f"{name}: 프레임 {cw}x{ch}, 시트 {sheet.shape[1]}x{sheet.shape[0]}", {k: len(v["frames"]) for k, v in info["anims"].items()})
+        print(f"{name}: 프레임 {cw}x{ch}, 시트 {page + 1}장", {k: len(v["frames"]) for k, v in info["anims"].items()})
 
 
 def run_leg(turn, swing=36, bend=62, bias=6):

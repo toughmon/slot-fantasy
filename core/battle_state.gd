@@ -19,12 +19,13 @@ signal boss_slammed(boss: Combatant)
 
 enum Phase { RUNNING, FIGHTING, WIPED }
 
-const SCROLL_SPEED: float = 420.0
+## 달리기 동작에서 발이 땅을 미는 속도와 같아야 미끄러져 보이지 않는다.
+const SCROLL_SPEED: float = 442.0
 const RUN_TIME: float = 0.8
 const WIPE_TIME: float = 2.0
 ## 맨 앞 몬스터의 앞쪽 끝이 멈추는 위치
-const FRONT_EDGE_X: float = 800.0
-const CAST_RANGE_X: float = 1500.0
+const FRONT_EDGE_X: float = 1030.0
+const CAST_RANGE_X: float = 1560.0
 const NEAR_RANGE: float = 420.0
 const SPLASH_RANGE: float = 240.0
 
@@ -184,7 +185,10 @@ func _pick_wave() -> Array[MonsterData]:
 		if not data.is_boss and stage >= data.first_stage:
 			available.append(data)
 	for i: int in game_data.monsters_per_wave:
-		lineup.append(available[rng.randi_range(0, available.size() - 1)])
+		var data: MonsterData = available[rng.randi_range(0, available.size() - 1)]
+		lineup.append(data)
+		if data.max_per_wave > 0 and lineup.count(data) >= data.max_per_wave:
+			available.erase(data)
 	return lineup
 
 

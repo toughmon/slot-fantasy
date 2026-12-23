@@ -1,10 +1,10 @@
 [gd_resource type="Resource" script_class="GameData" format=3]
 
 [ext_resource type="Script" path="res://core/monster_data.gd" id="1_2ewf2"]
-[ext_resource type="Resource" path="res://data/monsters/slime.tres" id="2_vy2p8"]
-[ext_resource type="Resource" path="res://data/monsters/goblin.tres" id="3_1diyi"]
+[ext_resource type="Resource" path="res://data/monsters/wraith.tres" id="3_2ewf2"]
 [ext_resource type="Resource" path="res://data/monsters/wolf.tres" id="4_cog1c"]
-[ext_resource type="Resource" path="res://data/monsters/treant.tres" id="5_d15be"]
+[ext_resource type="Resource" path="res://data/monsters/ogre.tres" id="4_vy2p8"]
+[ext_resource type="Resource" path="res://data/monsters/ogre_chief.tres" id="5_1diyi"]
 [ext_resource type="Script" path="res://core/character_data.gd" id="6_c7j1l"]
 [ext_resource type="Resource" path="res://data/characters/hero.tres" id="7_ux8ld"]
 [ext_resource type="Resource" path="res://data/characters/archer.tres" id="8_l84in"]
@@ -15,6 +15,6 @@
 [resource]
 script = ExtResource("10_e6v3s")
 party = Array[ExtResource("6_c7j1l")]([ExtResource("7_ux8ld"), ExtResource("8_l84in"), ExtResource("9_iwpjk")])
-monsters = Array[ExtResource("1_2ewf2")]([ExtResource("2_vy2p8"), ExtResource("3_1diyi"), ExtResource("4_cog1c"), ExtResource("5_d15be")])
+monsters = Array[ExtResource("1_2ewf2")]([ExtResource("4_cog1c"), ExtResource("3_2ewf2"), ExtResource("4_vy2p8"), ExtResource("5_1diyi")])
 slot_table = ExtResource("11_53n6h")
 chapter_name = "속삭이는 숲"

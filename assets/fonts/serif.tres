@@ -1,0 +1,11 @@
+[gd_resource type="FontVariation" format=3]
+
+[ext_resource type="FontFile" path="res://assets/fonts/EBGaramond.ttf" id="1_vbc0a"]
+[ext_resource type="FontFile" path="res://assets/fonts/NanumMyeongjo-ExtraBold.ttf" id="2_m85ro"]
+
+[resource]
+fallbacks = Array[Font]([ExtResource("2_m85ro")])
+base_font = ExtResource("1_vbc0a")
+variation_opentype = {
+"wght": 600
+}

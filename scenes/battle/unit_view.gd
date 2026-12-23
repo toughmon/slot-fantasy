@@ -2,8 +2,11 @@ class_name UnitView
 extends Node2D
 ## 캐릭터나 몬스터 하나를 그린다. 원점은 발 위치.
 
-const NAVY := Color("1e2a4a")
-const BAR_SIZE := Vector2(96, 14)
+const INK := Color("0d0a09")
+const BAR_BACK := Color("231e1c")
+const BAR_EDGE := Color("6b5b4a")
+const BAR_FILL := Color("a93f28")
+const BAR_SIZE := Vector2(90, 9)
 ## 연달아 맞을 때 피격 동작을 다시 하기까지(초)
 const HURT_GAP: float = 0.7
 
@@ -16,10 +19,9 @@ var _height: float = 0.0
 var _hurt_wait: float = 0.0
 var _down: bool = false
 var _time: float = 0.0
-var _bar_back := StyleBoxFlat.new()
-var _bar_fill := StyleBoxFlat.new()
 
 @onready var _sprite: AnimatedSprite2D = $Sprite
+@onready var _dust: CPUParticles2D = $Dust
 
 
 func setup(combatant: Combatant) -> void:
@@ -32,10 +34,6 @@ func setup(combatant: Combatant) -> void:
 	_sprite.play(&"run")
 	# 같은 몬스터가 똑같이 움직이지 않게 시작 프레임을 흩뜨린다.
 	_sprite.frame = randi() % _sprite.sprite_frames.get_frame_count(&"run")
-	for box: StyleBoxFlat in [_bar_back, _bar_fill]:
-		box.set_corner_radius_all(20)
-	_bar_back.bg_color = NAVY
-	_bar_fill.bg_color = unit.data.color
 
 
 func _process(delta: float) -> void:
@@ -46,6 +44,7 @@ func _process(delta: float) -> void:
 	position.x = unit.x
 	_shown_ratio = lerpf(_shown_ratio, unit.hp_ratio(), 1.0 - exp(-14.0 * delta))
 	_update_loop()
+	_dust.emitting = running and unit.data.id != &"wraith"
 	queue_redraw()
 
 
@@ -59,6 +58,9 @@ func _update_loop() -> void:
 	var next: StringName = &"run" if running else &"idle"
 	if _sprite.animation != next:
 		_sprite.play(next)
+		if running:
+			# 셋이 발을 똑같이 맞춰 뛰지 않게 한다.
+			_sprite.frame = randi() % _sprite.sprite_frames.get_frame_count(next)
 
 
 ## 몸 가운데의 화면 위치. 투사체와 날아오는 그림의 목표점.
@@ -81,6 +83,12 @@ func attack() -> void:
 		_sprite.play(&"attack")
 
 
+## 때리고 맞는 순간 아주 잠깐 멈춰 무게를 싣는다.
+func freeze(seconds: float) -> void:
+	_sprite.speed_scale = 0.0
+	get_tree().create_timer(seconds).timeout.connect(func() -> void: _sprite.speed_scale = 1.0)
+
+
 func hurt() -> void:
 	if _down or _hurt_wait > 0.0 or _sprite.animation == &"attack" and _sprite.is_playing():
 		return
@@ -97,6 +105,7 @@ func flash(color: Color) -> void:
 func vanish() -> void:
 	unit = null
 	_down = true
+	_dust.emitting = false
 	queue_redraw()
 	_sprite.play(&"down")
 	var tween: Tween = create_tween()
@@ -116,17 +125,19 @@ func _draw() -> void:
 		return
 	# 납작한 타원 그림자
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.16))
-	draw_circle(Vector2.ZERO, clampf(_height * 0.3, 45.0, 170.0), Color(NAVY, 0.35))
+	draw_circle(Vector2.ZERO, clampf(_height * 0.42, 80.0, 190.0), Color(INK, 0.30))
+	draw_circle(Vector2.ZERO, clampf(_height * 0.28, 50.0, 130.0), Color(INK, 0.35))
 	draw_set_transform(Vector2.ZERO)
 	if not unit.is_alive():
 		return
 	if guarded:
 		var center := Vector2(0, -_height * 0.5)
 		var pulse: float = 0.75 + 0.25 * sin(_time * 6.0)
-		draw_circle(center, _height * 0.62, Color(1.0, 0.957, 0.863, 0.1 * pulse))
-		draw_arc(center, _height * 0.62, 0.0, TAU, 48, Color(0.949, 0.722, 0.294, 0.7 * pulse), 4.0, true)
+		draw_circle(center, _height * 0.55, Color(0.80, 0.42, 0.26, 0.07 * pulse))
+		draw_arc(center, _height * 0.55, _time * 0.6, _time * 0.6 + TAU * 0.82, 48, Color(0.85, 0.55, 0.36, 0.35 * pulse), 2.0, true)
 	var bar := Rect2(Vector2(-BAR_SIZE.x / 2.0, -_height - 30.0), BAR_SIZE)
-	draw_style_box(_bar_back, bar)
-	var inner: Rect2 = bar.grow(-3.0)
-	inner.size.x = maxf(inner.size.y, inner.size.x * _shown_ratio)
-	draw_style_box(_bar_fill, inner)
+	draw_rect(bar.grow(1.5), INK)
+	draw_rect(bar, BAR_BACK)
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * _shown_ratio, bar.size.y)), BAR_FILL)
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * _shown_ratio, 2.5)), BAR_FILL.lightened(0.25))
+	draw_rect(bar.grow(1.5), Color(BAR_EDGE, 0.7), false, 1.0)

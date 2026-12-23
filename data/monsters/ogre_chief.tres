@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="MonsterData" format=3]
+
+[ext_resource type="Script" path="res://core/monster_data.gd" id="1_h3mja"]
+[ext_resource type="SpriteFrames" path="res://data/sprites/ogre.tres" id="1_jl88l"]
+
+[resource]
+script = ExtResource("1_h3mja")
+hp_scale = 15.0
+attack_scale = 2.5
+coin_scale = 20.0
+speed = 143.0
+first_stage = 10
+width = 440.0
+is_boss = true
+id = &"ogre"
+display_name = "오우거 족장"
+frames = ExtResource("1_jl88l")
+foot = Vector2(366, 474)
+frame_height = 312.0
+attack_windup = 0.43333333333333335
+color = Color(0.6627451, 0.24705882, 0.15686275, 1)
+height = 450.0

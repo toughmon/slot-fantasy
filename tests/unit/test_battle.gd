@@ -146,3 +146,13 @@ func test_boss_does_not_appear_in_normal_waves() -> void:
 	for i: int in 200:
 		for data: MonsterData in battle._pick_wave():
 			assert_false(data.is_boss)
+
+
+func test_ogre_appears_at_most_once_per_wave() -> void:
+	battle.stage = 5
+	var seen: int = 0
+	for i: int in 100:
+		var ogres: int = battle._pick_wave().filter(func(m: MonsterData) -> bool: return m.id == &"ogre").size()
+		assert_lt(ogres, 2)
+		seen += ogres
+	assert_gt(seen, 0)

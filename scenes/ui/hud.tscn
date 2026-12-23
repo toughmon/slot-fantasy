@@ -2,12 +2,22 @@
 
 [ext_resource type="Script" path="res://scenes/ui/hud.gd" id="1"]
 [ext_resource type="Theme" path="res://scenes/ui/game_theme.tres" id="2"]
-[ext_resource type="Texture2D" path="res://assets/images/hud/coin.png" id="3"]
-[ext_resource type="Texture2D" path="res://assets/images/hud/stone.png" id="4"]
-[ext_resource type="Texture2D" path="res://assets/images/hud/icon_settings.png" id="5"]
-[ext_resource type="Texture2D" path="res://assets/images/hud/icon_upgrade.png" id="6"]
-[ext_resource type="Texture2D" path="res://assets/images/hud/icon_equipment.png" id="7"]
-[ext_resource type="Texture2D" path="res://assets/images/hud/icon_slot.png" id="8"]
+[ext_resource type="Texture2D" path="res://assets/images/hud/stroke.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/images/hud/coin.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/images/hud/stone.png" id="5"]
+[ext_resource type="Texture2D" path="res://assets/images/hud/bar_sword.png" id="6"]
+[ext_resource type="Texture2D" path="res://assets/images/hud/button_settings.png" id="7"]
+[ext_resource type="Texture2D" path="res://assets/images/hud/button_upgrade.png" id="8"]
+[ext_resource type="Texture2D" path="res://assets/images/hud/button_equipment.png" id="9"]
+[ext_resource type="Texture2D" path="res://assets/images/hud/button_slot.png" id="10"]
+
+[sub_resource type="Gradient" id="line"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(0.6, 0.49, 0.34, 0, 0.6, 0.49, 0.34, 0.95, 0.6, 0.49, 0.34, 0)
+
+[sub_resource type="GradientTexture1D" id="line_texture"]
+gradient = SubResource("line")
+width = 160
 
 [node name="Hud" type="CanvasLayer"]
 layer = 2
@@ -23,134 +33,195 @@ grow_vertical = 2
 mouse_filter = 2
 theme = ExtResource("2")
 
-[node name="Wallet" type="HBoxContainer" parent="Root"]
-layout_mode = 0
-offset_left = 64.0
-offset_top = 40.0
-offset_right = 400.0
-offset_bottom = 84.0
-theme_override_constants/separation = 8
-
-[node name="CoinIcon" type="TextureRect" parent="Root/Wallet"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(44, 44)
-layout_mode = 2
+[node name="CoinStroke" type="TextureRect" parent="Root"]
+layout_mode = 1
+offset_left = 22.0
+offset_top = 16.0
+offset_right = 332.0
+offset_bottom = 74.0
 texture = ExtResource("3")
 expand_mode = 1
-stretch_mode = 5
+mouse_filter = 2
 
-[node name="CoinLabel" type="Label" parent="Root/Wallet"]
+[node name="StoneStroke" type="TextureRect" parent="Root"]
+layout_mode = 1
+offset_left = 22.0
+offset_top = 80.0
+offset_right = 300.0
+offset_bottom = 138.0
+texture = ExtResource("3")
+expand_mode = 1
+mouse_filter = 2
+
+[node name="CoinIcon" type="TextureRect" parent="Root"]
 unique_name_in_owner = true
-layout_mode = 2
-text = "0"
-
-[node name="Gap" type="Control" parent="Root/Wallet"]
-custom_minimum_size = Vector2(16, 0)
-layout_mode = 2
-
-[node name="StoneIcon" type="TextureRect" parent="Root/Wallet"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(44, 44)
-layout_mode = 2
+layout_mode = 1
+offset_left = 37.0
+offset_top = 23.0
+offset_right = 83.0
+offset_bottom = 69.0
 texture = ExtResource("4")
 expand_mode = 1
 stretch_mode = 5
+mouse_filter = 2
 
-[node name="StoneLabel" type="Label" parent="Root/Wallet"]
+[node name="StoneIcon" type="TextureRect" parent="Root"]
 unique_name_in_owner = true
-layout_mode = 2
-text = "0"
-
-[node name="Stage" type="VBoxContainer" parent="Root"]
 layout_mode = 1
-anchors_preset = 5
+offset_left = 37.0
+offset_top = 86.0
+offset_right = 83.0
+offset_bottom = 134.0
+texture = ExtResource("5")
+expand_mode = 1
+stretch_mode = 5
+mouse_filter = 2
+
+[node name="CoinLabel" type="Label" parent="Root"]
+unique_name_in_owner = true
+layout_mode = 1
+offset_left = 110.0
+offset_top = 20.0
+offset_right = 320.0
+offset_bottom = 72.0
+text = "0"
+vertical_alignment = 1
+
+[node name="StoneLabel" type="Label" parent="Root"]
+unique_name_in_owner = true
+layout_mode = 1
+offset_left = 110.0
+offset_top = 84.0
+offset_right = 320.0
+offset_bottom = 136.0
+text = "0"
+vertical_alignment = 1
+
+[node name="StageLabel" type="Label" parent="Root"]
+unique_name_in_owner = true
+layout_mode = 1
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -250.0
+offset_left = -120.0
 offset_top = 24.0
-offset_right = 250.0
-offset_bottom = 110.0
-grow_horizontal = 2
-theme_override_constants/separation = 2
-
-[node name="StageLabel" type="Label" parent="Root/Stage"]
-unique_name_in_owner = true
-layout_mode = 2
+offset_right = 120.0
+offset_bottom = 80.0
 theme_type_variation = &"TitleLabel"
 horizontal_alignment = 1
+vertical_alignment = 1
 
-[node name="Row" type="HBoxContainer" parent="Root/Stage"]
-layout_mode = 2
-theme_override_constants/separation = 16
-alignment = 1
+[node name="LineLeft" type="TextureRect" parent="Root"]
+layout_mode = 1
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -210.0
+offset_top = 52.0
+offset_right = -54.0
+offset_bottom = 54.0
+texture = SubResource("line_texture")
+expand_mode = 1
+mouse_filter = 2
 
-[node name="StageProgress" type="ProgressBar" parent="Root/Stage/Row"]
+[node name="LineRight" type="TextureRect" parent="Root"]
+layout_mode = 1
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = 54.0
+offset_top = 52.0
+offset_right = 210.0
+offset_bottom = 54.0
+texture = SubResource("line_texture")
+expand_mode = 1
+mouse_filter = 2
+
+[node name="StageProgress" type="ProgressBar" parent="Root"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(260, 18)
-layout_mode = 2
-size_flags_vertical = 4
+layout_mode = 1
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -168.0
+offset_top = 82.0
+offset_right = 168.0
+offset_bottom = 98.0
 max_value = 1.0
 step = 0.001
 show_percentage = false
 
-[node name="WaveLabel" type="Label" parent="Root/Stage/Row"]
+[node name="BarSword" type="TextureRect" parent="Root"]
+layout_mode = 1
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = 158.0
+offset_top = 57.0
+offset_right = 208.0
+offset_bottom = 123.0
+texture = ExtResource("6")
+expand_mode = 1
+stretch_mode = 5
+mouse_filter = 2
+
+[node name="WaveLabel" type="Label" parent="Root"]
 unique_name_in_owner = true
-layout_mode = 2
+layout_mode = 1
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = 214.0
+offset_top = 72.0
+offset_right = 340.0
+offset_bottom = 108.0
 theme_type_variation = &"SmallLabel"
+vertical_alignment = 1
 
-[node name="Settings" type="Button" parent="Root"]
-custom_minimum_size = Vector2(60, 60)
+[node name="Settings" type="TextureButton" parent="Root"]
 layout_mode = 1
-anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -124.0
-offset_top = 40.0
-offset_right = -64.0
-offset_bottom = 100.0
-grow_horizontal = 0
-theme_type_variation = &"RoundButton"
-icon = ExtResource("5")
-icon_alignment = 1
+offset_left = -131.0
+offset_top = 0.0
+offset_right = -9.0
+offset_bottom = 121.0
+texture_normal = ExtResource("7")
+ignore_texture_size = true
+stretch_mode = 0
 
-[node name="Menu" type="HBoxContainer" parent="Root"]
+[node name="Upgrade" type="TextureButton" parent="Root"]
 layout_mode = 1
-anchors_preset = 3
 anchor_left = 1.0
+anchor_right = 1.0
 anchor_top = 1.0
-anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -392.0
-offset_top = -140.0
-offset_right = -64.0
-offset_bottom = -44.0
-grow_horizontal = 0
-grow_vertical = 0
-theme_override_constants/separation = 20
+offset_left = -468.0
+offset_top = -162.0
+offset_right = -336.0
+offset_bottom = -16.0
+texture_normal = ExtResource("8")
+ignore_texture_size = true
+stretch_mode = 0
 
-[node name="Upgrade" type="Button" parent="Root/Menu"]
-custom_minimum_size = Vector2(96, 96)
-layout_mode = 2
-theme_type_variation = &"RoundButton"
-text = "강화"
-icon = ExtResource("6")
-icon_alignment = 1
-vertical_icon_alignment = 0
+[node name="Equipment" type="TextureButton" parent="Root"]
+layout_mode = 1
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = -317.0
+offset_top = -162.0
+offset_right = -185.0
+offset_bottom = -16.0
+texture_normal = ExtResource("9")
+ignore_texture_size = true
+stretch_mode = 0
 
-[node name="Equipment" type="Button" parent="Root/Menu"]
-custom_minimum_size = Vector2(96, 96)
-layout_mode = 2
-theme_type_variation = &"RoundButton"
-text = "장비"
-icon = ExtResource("7")
-icon_alignment = 1
-vertical_icon_alignment = 0
-
-[node name="Slot" type="Button" parent="Root/Menu"]
-custom_minimum_size = Vector2(96, 96)
-layout_mode = 2
-theme_type_variation = &"GoldButton"
-text = "슬롯"
-icon = ExtResource("8")
-icon_alignment = 1
-vertical_icon_alignment = 0
+[node name="Slot" type="TextureButton" parent="Root"]
+layout_mode = 1
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = -163.0
+offset_top = -162.0
+offset_right = -31.0
+offset_bottom = -16.0
+texture_normal = ExtResource("10")
+ignore_texture_size = true
+stretch_mode = 0

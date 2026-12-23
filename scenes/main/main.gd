@@ -2,16 +2,21 @@ extends Node2D
 ## 메인 전투 화면. 규칙(core)의 신호를 받아 각 화면 요소에 전달한다.
 
 const UNIT_VIEW: PackedScene = preload("res://scenes/battle/unit_view.tscn")
-const CREAM := Color("fff4dc")
-const GOLD := Color("f2b84b")
-const HEAL_GREEN := Color("8df0bb")
-const HURT_RED := Color("ff8f88")
+const CREAM := Color("e8dcc2")
+const GOLD := Color("e3a95a")
+const HEAL_GREEN := Color("a9c79a")
+const HURT_RED := Color("d4573d")
+## 어두운 그림이라 1보다 큰 값으로 붉게 번쩍이게 한다.
+const HURT_FLASH := Color(2.4, 1.0, 0.85)
+const HEAL_FLASH := Color(1.5, 1.9, 1.4)
 ## 1보다 큰 값으로 맞은 순간 그림을 밝게 한다.
-const HIT_FLASH := Color(1.7, 1.7, 1.7)
+const HIT_FLASH := Color(2.6, 2.5, 2.4)
 ## 발이 닿는 높이 (화면 높이 대비)
-const GROUND_RATIO: float = 890.0 / 1080.0
-const SLOT_Y: float = 250.0
+const GROUND_RATIO: float = 908.0 / 1080.0
+const SLOT_Y: float = 234.0
 const MAX_SHAKE: float = 18.0
+## 근접 공격이 맞는 순간 멈추는 시간(초)
+const HIT_STOP: float = 0.07
 
 @export var game_data: GameData
 
@@ -22,6 +27,9 @@ var _shake: float = 0.0
 
 @onready var _background: ScrollingBackground = $World/Background
 @onready var _world: Node2D = $World
+@onready var _mist: ColorRect = $World/Mist
+@onready var _vignette: ColorRect = $Vignette
+@onready var _leaves: CPUParticles2D = $Leaves
 @onready var _units: Node2D = $World/Units
 @onready var _effects: BattleEffects = $Effects
 @onready var _slot: SlotView = $Slot
@@ -52,7 +60,7 @@ func _ready() -> void:
 	for i: int in range(battle.party.size() - 1, -1, -1):
 		_add_unit(battle.party[i])
 	_slot.setup(session.slot)
-	_hud.show_stage(game_data.chapter_name, battle.stage)
+	_hud.show_stage(battle.stage)
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 
@@ -66,7 +74,7 @@ func _process(delta: float) -> void:
 	for unit: Combatant in _views:
 		_views[unit].running = scrolling if unit.is_hero else not unit.arrived
 		_views[unit].guarded = unit.is_hero and battle.guard_left > 0.0
-	_hud.show_progress(battle.progress(), battle.wave, game_data.waves_per_stage)
+	_hud.show_progress(battle.progress())
 	if battle.boss_time_left > 0.0:
 		_hud.show_boss_time(battle.boss_time_left)
 	_shake = move_toward(_shake, 0.0, 60.0 * delta)
@@ -90,6 +98,11 @@ func _layout() -> void:
 	# 화면이 흔들려도 가장자리가 비지 않게 배경을 조금 크게 깐다.
 	_background.position = Vector2(-MAX_SHAKE, -MAX_SHAKE)
 	_background.fit(view_size + Vector2(MAX_SHAKE, MAX_SHAKE) * 2.0)
+	_mist.position = _background.position
+	_mist.size = view_size + Vector2(MAX_SHAKE, MAX_SHAKE) * 2.0
+	_vignette.size = view_size
+	_leaves.position = Vector2(view_size.x * 0.6, -20.0)
+	_leaves.emission_rect_extents.x = view_size.x * 0.7
 	_units.position.y = view_size.y * GROUND_RATIO
 	_slot.position = Vector2(view_size.x / 2.0, SLOT_Y)
 	session.battle.spawn_x = maxf(2050.0, view_size.x + 130.0)
@@ -115,7 +128,10 @@ func _on_attack_started(attacker: Combatant, target: Combatant, windup: float, t
 	if character.projectile != null:
 		_effects.projectile(character.projectile, _views[attacker].muzzle_position(), to, travel, character.projectile_scale)
 	else:
-		_effects.slash(to + Vector2(-30, 0), 0.6)
+		# 검이 지나간 자국은 공격 동작 안에 그려져 있다.
+		_views[attacker].freeze(HIT_STOP)
+		_views[target].freeze(HIT_STOP)
+		_shake = maxf(_shake, 4.0)
 
 
 func _on_skill_cast(caster: Combatant, skill: SkillData, targets: Array[Combatant]) -> void:
@@ -136,14 +152,14 @@ func _on_boss_slammed(boss: Combatant) -> void:
 	_effects.banner(view.top_position(), "내려치기!", HURT_RED)
 	get_tree().create_timer(boss.data.attack_windup).timeout.connect(func() -> void:
 		_shake = MAX_SHAKE
-		_effects.burst(Vector2(420, _units.global_position.y), 460.0, Color("c98a4b")))
+		_effects.burst(Vector2(420, _units.global_position.y), 460.0, Color("8d7a62")))
 
 
 func _on_damaged(target: Combatant, amount: int, from_skill: bool) -> void:
 	var view: UnitView = _views[target]
 	view.hurt()
 	if target.is_hero:
-		view.flash(HURT_RED)
+		view.flash(HURT_FLASH)
 		_effects.number(view.body_position(), str(amount), HURT_RED, 26)
 	else:
 		view.flash(HIT_FLASH)
@@ -151,7 +167,7 @@ func _on_damaged(target: Combatant, amount: int, from_skill: bool) -> void:
 
 
 func _on_healed(target: Combatant, amount: int) -> void:
-	_views[target].flash(HEAL_GREEN)
+	_views[target].flash(HEAL_FLASH)
 	if amount == 0:
 		return
 	_effects.number(_views[target].body_position(), "+%d" % amount, HEAL_GREEN, 36)
@@ -169,7 +185,7 @@ func _on_coins_gained(_amount: int, source: Combatant) -> void:
 	_hud.set_coins(session.battle.coins)
 	if source != null:
 		var from := Vector2(source.x, _units.global_position.y - 60.0)
-		_effects.fly(game_data.slot_table.find(&"coin").texture, from, _hud.coin_position(), 0.55, 0.16, 0.12)
+		_effects.fly(game_data.slot_table.find(&"coin").texture, from, _hud.coin_position(), 0.55, 0.22, 0.2)
 
 
 func _on_stones_gained(_amount: int) -> void:
@@ -182,7 +198,7 @@ func _on_stage_changed(stage: int) -> void:
 		if not unit.is_hero:
 			_views[unit].vanish()
 			_views.erase(unit)
-	_hud.show_stage(game_data.chapter_name, stage)
+	_hud.show_stage(stage)
 
 
 func _on_symbol_launched(symbol: SymbolData, from: Vector2, time: float) -> void:
@@ -197,7 +213,7 @@ func _on_symbol_launched(symbol: SymbolData, from: Vector2, time: float) -> void
 			target = _views[session.battle.party[1]].body_position()
 		_:
 			target = _views[session.battle.hero_for_symbol(symbol.id)].body_position()
-	_effects.fly(symbol.texture, from, target, time, 0.65, 0.25)
+	_effects.fly(symbol.texture, from, target, time, 0.5, 0.22)
 
 
 ## 스킬은 시전할 때 이름이 나오므로 보상과 회복만 여기서 알린다.
@@ -211,7 +227,7 @@ func _on_slot_effect(result: SlotResult) -> void:
 			text = "코인 +%s" % Hud.with_commas(roundi(game_data.coins_at(session.battle.stage) * skill.power))
 		SkillData.Kind.STONES:
 			text = "강화석 +%d" % roundi(skill.power)
-	_effects.banner(_slot.position + Vector2(0, 190), text, result.symbol.color.lerp(CREAM, 0.45))
+	_effects.banner(_slot.position + Vector2(0, 200), text, result.symbol.color.lerp(CREAM, 0.45))
 
 
 func _center() -> Vector2:

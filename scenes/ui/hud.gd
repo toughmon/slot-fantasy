@@ -5,6 +5,9 @@ extends CanvasLayer
 ## 아직 기능이 없는 버튼을 눌렀다.
 signal unfinished_pressed
 
+const HOVER := Color(1.3, 1.25, 1.15)
+const PRESSED := Color(0.7, 0.66, 0.62)
+
 var _coins: int = 0
 var _shown_coins: float = 0.0
 var _progress: float = 0.0
@@ -19,8 +22,12 @@ var _progress: float = 0.0
 
 
 func _ready() -> void:
-	for button: Button in [$Root/Settings, $Root/Menu/Upgrade, $Root/Menu/Equipment, $Root/Menu/Slot]:
+	for button: TextureButton in [$Root/Settings, $Root/Upgrade, $Root/Equipment, $Root/Slot]:
 		button.pressed.connect(unfinished_pressed.emit)
+		button.mouse_entered.connect(button.set_modulate.bind(HOVER))
+		button.mouse_exited.connect(button.set_modulate.bind(Color.WHITE))
+		button.button_down.connect(button.set_modulate.bind(PRESSED))
+		button.button_up.connect(button.set_modulate.bind(Color.WHITE))
 
 
 func _process(delta: float) -> void:
@@ -29,14 +36,14 @@ func _process(delta: float) -> void:
 	_progress_bar.value = lerpf(_progress_bar.value, _progress, 1.0 - exp(-10.0 * delta))
 
 
-func show_stage(chapter: String, stage: int) -> void:
-	_stage_label.text = "%s 1-%d" % [chapter, stage]
+func show_stage(stage: int) -> void:
+	_stage_label.text = "1-%d" % stage
 	_progress_bar.value = 0.0
 
 
-func show_progress(ratio: float, wave: int, waves: int) -> void:
+func show_progress(ratio: float) -> void:
 	_progress = ratio
-	_wave_label.text = "웨이브 %d / %d" % [wave, waves]
+	_wave_label.text = ""
 
 
 func show_boss_time(seconds: float) -> void:

@@ -1,7 +1,7 @@
 shader_type canvas_item;
 // 그림 가장자리를 따라 빛나는 테두리. glow_size가 0이면 원본 그대로.
 
-uniform vec4 glow_color : source_color = vec4(0.949, 0.722, 0.294, 1.0);
+uniform vec4 glow_color : source_color = vec4(0.88, 0.30, 0.14, 0.9);
 uniform float glow_size = 0.0;
 
 varying vec4 tint;

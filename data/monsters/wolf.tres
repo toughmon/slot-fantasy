@@ -5,15 +5,14 @@
 
 [resource]
 script = ExtResource("2_5qyc2")
-hp_scale = 0.8
-speed = 220.0
-first_stage = 6
-width = 270.0
+hp_scale = 0.9
+speed = 450.0
+width = 190.0
 id = &"wolf"
-display_name = "숲 늑대"
+display_name = "그림자 늑대"
 frames = ExtResource("1_xqu5j")
-foot = Vector2(221, 265)
-frame_height = 218.0
-attack_windup = 0.22727272727272727
-color = Color(0.56078434, 0.6392157, 0.76862746, 1)
-height = 175.0
+foot = Vector2(227, 240)
+frame_height = 178.0
+attack_windup = 0.3
+color = Color(0.6627451, 0.24705882, 0.15686275, 1)
+height = 178.0

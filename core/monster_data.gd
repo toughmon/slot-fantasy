@@ -8,5 +8,7 @@ extends UnitData
 @export var first_stage: int = 1
 ## 줄을 설 때 차지하는 가로 폭
 @export var width: float = 150.0
+## 한 웨이브에 나올 수 있는 최대 수. 0이면 제한 없음
+@export var max_per_wave: int = 0
 ## 마지막 스테이지의 마지막 웨이브에 혼자 나온다.
 @export var is_boss: bool = false

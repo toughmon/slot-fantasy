@@ -19,7 +19,9 @@ func _initialize() -> void:
 func _build(unit: UnitData) -> void:
 	var id: String = unit.id
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites/%s.json" % id))
-	var sheet: Texture2D = load("res://assets/sprites/%s.png" % id)
+	var sheets: Array[Texture2D] = []
+	for page: int in info.get("pages", 1):
+		sheets.append(load("res://assets/sprites/%s%s.png" % [id, "" if page == 0 else "_%d" % (page + 1)]))
 	var size := Vector2(info.size[0], info.size[1])
 	var frames := SpriteFrames.new()
 	frames.remove_animation(&"default")
@@ -30,7 +32,7 @@ func _build(unit: UnitData) -> void:
 		frames.set_animation_loop(key, anim.loop)
 		for f: Array in anim.frames:
 			var texture := AtlasTexture.new()
-			texture.atlas = sheet
+			texture.atlas = sheets[f[6] if f.size() > 6 else 0]
 			texture.region = Rect2(f[0], f[1], f[2], f[3])
 			texture.margin = Rect2(Vector2(f[4], f[5]), size - Vector2(f[2], f[3]))
 			texture.filter_clip = true

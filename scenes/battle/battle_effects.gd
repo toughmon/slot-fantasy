@@ -2,10 +2,9 @@ class_name BattleEffects
 extends Node2D
 ## 공격, 스킬, 숫자 연출. 그림은 아래 텍스처를 바꾸면 교체된다.
 
-const FONT: Font = preload("res://assets/fonts/Jua-Regular.ttf")
-const NAVY := Color("1e2a4a")
-const CREAM := Color("fff4dc")
-const GOLD := Color("f2b84b")
+const FONT: Font = preload("res://assets/fonts/serif.tres")
+const INK := Color("120d0b")
+const CREAM := Color("e8dcc2")
 
 @export var slash_texture: Texture2D
 @export var arrow_texture: Texture2D
@@ -39,13 +38,7 @@ func projectile(texture: Texture2D, from: Vector2, to: Vector2, time: float, siz
 
 
 func slash(at: Vector2, size: float) -> void:
-	var sprite: Sprite2D = _sprite(slash_texture, at, size * 0.6)
-	sprite.rotation = -0.5
-	var tween: Tween = create_tween().set_parallel()
-	tween.tween_property(sprite, "scale", Vector2.ONE * size, 0.14).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
-	tween.tween_property(sprite, "rotation", 0.25, 0.2)
-	tween.tween_property(sprite, "modulate:a", 0.0, 0.14).set_delay(0.12)
-	tween.chain().tween_callback(sprite.queue_free)
+	_sweep(_sprite(slash_texture, at, size * 0.8), size, 0.12, 0.10)
 
 
 ## 스킬 이름에 맞는 연출. 타격 시점은 SkillData의 impact_delay, hit_gap과 맞춘다.
@@ -57,13 +50,13 @@ func play_skill(skill: SkillData, from: Vector2, targets: Array[Vector2], windup
 		center += target / targets.size()
 	match skill.visual:
 		&"slash":
-			_later(skill.impact_delay - 0.06, slash.bind(targets[0], 0.95))
+			_later(skill.impact_delay - 0.06, slash.bind(targets[0] + Vector2(-60, -10), 0.62))
 		&"whirl":
-			_later(skill.impact_delay - 0.12, whirl.bind(center, 1.5))
-			_later(skill.impact_delay, burst.bind(center, 380.0, Color("e0524d")))
+			_later(skill.impact_delay - 0.12, whirl.bind(center + Vector2(-60, -20), 1.15))
+			_later(skill.impact_delay, burst.bind(center, 380.0, Color("7a3524")))
 		&"fireball":
-			_later(windup, projectile.bind(fireball_texture, from, targets[0], skill.impact_delay - windup, 0.5))
-			_later(skill.impact_delay, burst.bind(targets[0], 240.0, Color("ff8a3c")))
+			_later(windup, projectile.bind(fireball_texture, from, targets[0], skill.impact_delay - windup, 0.75))
+			_later(skill.impact_delay, burst.bind(targets[0], 260.0, Color("6b46b8")))
 		&"meteor":
 			var sprite: Sprite2D = _sprite(meteor_texture, center + Vector2(560, -640), 1.15)
 			# 불덩이 머리(왼쪽 아래)가 목표점에 닿도록 중심을 옮긴다.
@@ -71,8 +64,8 @@ func play_skill(skill: SkillData, from: Vector2, targets: Array[Vector2], windup
 			var tween: Tween = create_tween()
 			tween.tween_property(sprite, "position", center, skill.impact_delay).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 			tween.tween_callback(sprite.queue_free)
-			_later(skill.impact_delay, burst.bind(center, 620.0, Color("8b5cf6")))
-			_later(skill.impact_delay + 0.05, burst.bind(center, 340.0, CREAM))
+			_later(skill.impact_delay, burst.bind(center, 620.0, Color("5b3aa8")))
+			_later(skill.impact_delay + 0.05, burst.bind(center, 300.0, Color("b9aecb")))
 		&"arrows":
 			if skill.hits >= 6:
 				for i: int in 3:
@@ -81,18 +74,24 @@ func play_skill(skill: SkillData, from: Vector2, targets: Array[Vector2], windup
 				var start: Vector2 = from + Vector2(0, randf_range(-60, 30))
 				var goal: Vector2 = targets[0] + Vector2(randf_range(-24, 24), randf_range(-34, 24))
 				var flight: float = 0.2
-				_later(skill.impact_delay + i * skill.hit_gap - flight, projectile.bind(arrow_texture, start, goal, flight, 0.65))
+				_later(skill.impact_delay + i * skill.hit_gap - flight, projectile.bind(arrow_texture, start, goal, flight, 0.5))
 
 
-## 크게 한 바퀴 휩쓰는 베기
+## 크게 휩쓰는 베기
 func whirl(at: Vector2, size: float) -> void:
-	var sprite: Sprite2D = _sprite(whirl_texture, at, size * 0.55)
-	sprite.rotation = -1.0
-	var tween: Tween = create_tween().set_parallel()
-	tween.tween_property(sprite, "scale", Vector2.ONE * size, 0.2).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
-	tween.tween_property(sprite, "rotation", 0.35, 0.32).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-	tween.tween_property(sprite, "modulate:a", 0.0, 0.18).set_delay(0.24)
-	tween.chain().tween_callback(sprite.queue_free)
+	_sweep(_sprite(whirl_texture, at, size * 0.7), size, 0.16, 0.16)
+
+
+## 붓을 휘두르듯 돌며 커졌다가 사라진다.
+func _sweep(sprite: Sprite2D, size: float, grow: float, hold: float) -> void:
+	sprite.rotation = -0.7
+	var tween: Tween = create_tween()
+	tween.tween_property(sprite, "scale", Vector2.ONE * size, grow).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tween.parallel().tween_property(sprite, "rotation", 0.05, grow).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tween.tween_interval(hold)
+	tween.tween_property(sprite, "modulate:a", 0.0, 0.16)
+	tween.parallel().tween_property(sprite, "rotation", 0.16, 0.16)
+	tween.tween_callback(sprite.queue_free)
 
 
 ## 부드럽게 번지는 충격 빛
@@ -158,8 +157,8 @@ func _label(text: String, color: Color, size: int) -> Label:
 	label.add_theme_font_override("font", FONT)
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_color", color)
-	label.add_theme_color_override("font_outline_color", NAVY)
-	label.add_theme_constant_override("outline_size", 12)
+	label.add_theme_color_override("font_outline_color", INK)
+	label.add_theme_constant_override("outline_size", 9)
 	add_child(label)
 	label.reset_size()
 	label.pivot_offset = label.size / 2.0
