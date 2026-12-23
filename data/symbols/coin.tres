@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="SymbolData" format=3]
+
+[ext_resource type="Script" path="res://core/skill_data.gd" id="1_is3qt"]
+[ext_resource type="Script" path="res://core/symbol_data.gd" id="2_drvnj"]
+[ext_resource type="Texture2D" path="res://assets/images/symbols/coin.svg" id="3_lw6fy"]
+
+[sub_resource type="Resource" id="Resource_c3kr1"]
+script = ExtResource("1_is3qt")
+display_name = "코인"
+kind = 2
+target = 3
+power = 3.0
+visual = &"coins"
+
+[sub_resource type="Resource" id="Resource_0teo2"]
+script = ExtResource("1_is3qt")
+display_name = "코인 대박"
+kind = 2
+target = 3
+power = 15.0
+visual = &"coins"
+
+[resource]
+script = ExtResource("2_drvnj")
+id = &"coin"
+texture = ExtResource("3_lw6fy")
+color = Color(0.9490196, 0.72156864, 0.29411766, 1)
+pair_chance = 6.0
+triple_chance = 3.0
+pair_skill = SubResource("Resource_c3kr1")
+triple_skill = SubResource("Resource_0teo2")

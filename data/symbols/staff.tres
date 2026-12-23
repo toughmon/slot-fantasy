@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="SymbolData" format=3]
+
+[ext_resource type="Script" path="res://core/skill_data.gd" id="1_hjxke"]
+[ext_resource type="Script" path="res://core/symbol_data.gd" id="2_8eplv"]
+[ext_resource type="Texture2D" path="res://assets/images/symbols/staff.svg" id="3_a5s12"]
+
+[sub_resource type="Resource" id="Resource_c4vjg"]
+script = ExtResource("1_hjxke")
+display_name = "화염구"
+target = 1
+power = 3.0
+impact_delay = 0.4
+visual = &"fireball"
+
+[sub_resource type="Resource" id="Resource_2kthh"]
+script = ExtResource("1_hjxke")
+display_name = "메테오"
+target = 3
+power = 12.0
+impact_delay = 0.65
+visual = &"meteor"
+
+[resource]
+script = ExtResource("2_8eplv")
+id = &"staff"
+texture = ExtResource("3_a5s12")
+color = Color(0.54509807, 0.36078432, 0.9647059, 1)
+pair_chance = 8.0
+triple_chance = 4.0
+pair_skill = SubResource("Resource_c4vjg")
+triple_skill = SubResource("Resource_2kthh")

@@ -1,0 +1,358 @@
+class_name BattleState
+extends RefCounted
+## 전투 규칙. 화면은 신호를 듣고 보여주기만 한다.
+
+signal monster_spawned(monster: Combatant)
+signal attack_started(attacker: Combatant, target: Combatant, travel_time: float)
+signal skill_cast(caster: Combatant, skill: SkillData, targets: Array[Combatant])
+signal damaged(target: Combatant, amount: int, from_skill: bool)
+signal healed(target: Combatant, amount: int)
+signal died(unit: Combatant)
+signal revived(unit: Combatant)
+signal coins_gained(amount: int, source: Combatant)
+signal stones_gained(amount: int)
+signal stage_changed(stage: int)
+signal party_wiped
+
+enum Phase { RUNNING, FIGHTING, WIPED }
+
+const SCROLL_SPEED: float = 420.0
+const RUN_TIME: float = 0.8
+const WIPE_TIME: float = 2.0
+const FRONT_X: float = 860.0
+const MONSTER_GAP: float = 155.0
+const CAST_RANGE_X: float = 1500.0
+const NEAR_RANGE: float = 420.0
+const SPLASH_RANGE: float = 200.0
+const MELEE_TRAVEL: float = 0.14
+
+var game_data: GameData
+var party: Array[Combatant] = []
+var monsters: Array[Combatant] = []
+var phase: Phase = Phase.RUNNING
+var stage: int = 1
+var wave: int = 1
+var coins: int = 0
+var stones: int = 0
+var guard_left: float = 0.0
+## 몬스터가 등장하는 위치. 화면이 넓으면 화면 쪽에서 늘려 준다.
+var spawn_x: float = 2050.0
+var rng := RandomNumberGenerator.new()
+
+var _phase_left: float = RUN_TIME
+var _guard_reduction: float = 0.0
+var _pending: Array[PendingHit] = []
+var _queued_skills: Array[SkillCast] = []
+
+
+## 잠시 뒤 들어갈 타격
+class PendingHit:
+	var left: float
+	var target: Combatant
+	var amount: float
+	var skill: SkillData
+
+
+class SkillCast:
+	var caster: Combatant
+	var skill: SkillData
+
+
+func _init(data: GameData, random_seed: int = -1) -> void:
+	game_data = data
+	if random_seed >= 0:
+		rng.seed = random_seed
+	else:
+		rng.randomize()
+	for character: CharacterData in data.party:
+		var hero := Combatant.new()
+		hero.data = character
+		hero.is_hero = true
+		hero.max_hp = character.max_hp
+		hero.hp = character.max_hp
+		hero.attack = character.attack
+		hero.attack_interval = character.attack_interval
+		hero.x = character.position_x
+		party.append(hero)
+
+
+func tick(delta: float) -> void:
+	guard_left = maxf(0.0, guard_left - delta)
+	_tick_pending(delta)
+	match phase:
+		Phase.RUNNING:
+			_phase_left -= delta
+			if _phase_left <= 0.0:
+				_spawn_wave()
+		Phase.FIGHTING:
+			_move_monsters(delta)
+			_cast_queued_skills()
+			_tick_attacks(delta)
+		Phase.WIPED:
+			_phase_left -= delta
+			if _phase_left <= 0.0:
+				_enter_stage(maxi(1, stage - 1))
+
+
+## 배경이 흐르고 파티가 달리는 중인지
+func is_scrolling() -> bool:
+	if phase == Phase.RUNNING:
+		return true
+	return phase == Phase.FIGHTING and not monsters.is_empty() and not monsters[0].arrived
+
+
+## 스테이지 진행도 0~1
+func progress() -> float:
+	var per_wave: float = 1.0 / game_data.waves_per_stage
+	var killed: float = 0.0
+	if phase == Phase.FIGHTING:
+		killed = 1.0 - float(monsters.size()) / game_data.monsters_per_wave
+	return (wave - 1 + killed) * per_wave
+
+
+func hero_for_symbol(symbol_id: StringName) -> Combatant:
+	for hero: Combatant in party:
+		if (hero.data as CharacterData).symbol_id == symbol_id:
+			return hero
+	return null
+
+
+func apply_slot_result(result: SlotResult) -> void:
+	if result.symbol == null:
+		return
+	var skill: SkillData = result.symbol.skill_for(result.match_count)
+	match skill.kind:
+		SkillData.Kind.DAMAGE:
+			# 때릴 적이 없거나 시전자가 쓰러져 있으면 준비될 때까지 기다린다.
+			var cast := SkillCast.new()
+			cast.caster = hero_for_symbol(result.symbol.id)
+			cast.skill = skill
+			_queued_skills.append(cast)
+		SkillData.Kind.HEAL:
+			_heal_party(skill)
+		SkillData.Kind.COINS:
+			_gain_coins(roundi(game_data.coins_at(stage) * skill.power), null)
+		SkillData.Kind.STONES:
+			stones += roundi(skill.power)
+			stones_gained.emit(roundi(skill.power))
+
+
+func _spawn_wave() -> void:
+	phase = Phase.FIGHTING
+	var available: Array[MonsterData] = []
+	for data: MonsterData in game_data.monsters:
+		if stage >= data.first_stage:
+			available.append(data)
+	for i: int in game_data.monsters_per_wave:
+		var data: MonsterData = available[rng.randi_range(0, available.size() - 1)]
+		var monster := Combatant.new()
+		monster.data = data
+		monster.max_hp = game_data.hp_at(stage) * data.hp_scale
+		monster.hp = monster.max_hp
+		monster.attack = game_data.attack_at(stage) * data.attack_scale
+		monster.attack_interval = game_data.monster_attack_interval
+		monster.cooldown = rng.randf_range(0.2, monster.attack_interval)
+		monster.coins = roundi(game_data.coins_at(stage) * data.coin_scale)
+		monster.x = spawn_x + i * MONSTER_GAP
+		monsters.append(monster)
+		monster_spawned.emit(monster)
+
+
+func _move_monsters(delta: float) -> void:
+	var scroll: float = SCROLL_SPEED if is_scrolling() else 0.0
+	for i: int in monsters.size():
+		var monster: Combatant = monsters[i]
+		var stop_x: float = FRONT_X + i * MONSTER_GAP
+		var speed: float = (monster.data as MonsterData).speed + scroll
+		monster.x = maxf(stop_x, monster.x - speed * delta)
+		monster.arrived = monster.x <= stop_x
+
+
+func _tick_attacks(delta: float) -> void:
+	for hero: Combatant in party:
+		if not hero.is_alive():
+			continue
+		hero.cooldown = maxf(0.0, hero.cooldown - delta)
+		var target: Combatant = _front_monster()
+		var data := hero.data as CharacterData
+		if target == null or hero.cooldown > 0.0 or target.x - hero.x > data.attack_range:
+			continue
+		hero.cooldown = hero.attack_interval
+		var travel: float = MELEE_TRAVEL
+		if data.projectile != null:
+			travel = (target.x - hero.x) / data.projectile_speed
+		_start_attack(hero, target, travel)
+	for monster: Combatant in monsters:
+		if not monster.arrived:
+			continue
+		monster.cooldown = maxf(0.0, monster.cooldown - delta)
+		var target: Combatant = _front_hero()
+		if target == null or monster.cooldown > 0.0:
+			continue
+		monster.cooldown = monster.attack_interval
+		_start_attack(monster, target, MELEE_TRAVEL)
+
+
+func _start_attack(attacker: Combatant, target: Combatant, travel: float) -> void:
+	attack_started.emit(attacker, target, travel)
+	_schedule_hit(travel, target, attacker.attack, null)
+
+
+func _cast_queued_skills() -> void:
+	var front: Combatant = _front_monster()
+	if front == null or front.x > CAST_RANGE_X:
+		return
+	for cast: SkillCast in _queued_skills.duplicate():
+		if not cast.caster.is_alive():
+			continue
+		_queued_skills.erase(cast)
+		_cast(cast.caster, cast.skill)
+
+
+func _cast(caster: Combatant, skill: SkillData) -> void:
+	var targets: Array[Combatant] = targets_for(skill.target)
+	if skill.guard_time > 0.0:
+		guard_left = skill.guard_time
+		_guard_reduction = skill.guard_reduction
+	skill_cast.emit(caster, skill, targets)
+	for hit: int in skill.hits:
+		for target: Combatant in targets:
+			_schedule_hit(skill.impact_delay + hit * skill.hit_gap, target, caster.attack * skill.power, skill)
+
+
+func targets_for(target: SkillData.Target) -> Array[Combatant]:
+	var found: Array[Combatant] = []
+	var front: Combatant = _front_monster()
+	if front == null:
+		return found
+	match target:
+		SkillData.Target.FRONT:
+			found.append(front)
+		SkillData.Target.SPLASH:
+			found = monsters.filter(func(m: Combatant) -> bool: return m.x - front.x <= SPLASH_RANGE)
+		SkillData.Target.NEAR:
+			found = monsters.filter(func(m: Combatant) -> bool: return m.x - front.x <= NEAR_RANGE)
+		SkillData.Target.ALL:
+			found = monsters.duplicate()
+		SkillData.Target.STRONGEST:
+			var strongest: Combatant = front
+			for monster: Combatant in monsters:
+				if monster.hp > strongest.hp:
+					strongest = monster
+			found.append(strongest)
+	return found
+
+
+func _damage(target: Combatant, amount: float, from_skill: bool) -> void:
+	if not target.is_alive():
+		return
+	if target.is_hero and guard_left > 0.0:
+		amount *= 1.0 - _guard_reduction
+	var dealt: int = maxi(1, roundi(amount))
+	target.hp = maxf(0.0, target.hp - dealt)
+	damaged.emit(target, dealt, from_skill)
+	if target.is_alive():
+		return
+	died.emit(target)
+	if target.is_hero:
+		if _front_hero() == null:
+			_wipe()
+	else:
+		monsters.erase(target)
+		_gain_coins(target.coins, target)
+		if monsters.is_empty():
+			_finish_wave()
+
+
+func _finish_wave() -> void:
+	_pending.clear()
+	if wave < game_data.waves_per_stage:
+		wave += 1
+		phase = Phase.RUNNING
+		_phase_left = RUN_TIME
+	else:
+		_enter_stage(mini(game_data.last_stage, stage + 1))
+
+
+func _wipe() -> void:
+	phase = Phase.WIPED
+	_phase_left = WIPE_TIME
+	_pending.clear()
+	_queued_skills.clear()
+	party_wiped.emit()
+
+
+func _enter_stage(next_stage: int) -> void:
+	stage = next_stage
+	wave = 1
+	monsters.clear()
+	_pending.clear()
+	guard_left = 0.0
+	phase = Phase.RUNNING
+	_phase_left = RUN_TIME
+	for hero: Combatant in party:
+		var was_down: bool = not hero.is_alive()
+		hero.hp = hero.max_hp
+		hero.cooldown = 0.0
+		if was_down:
+			revived.emit(hero)
+	stage_changed.emit(stage)
+
+
+func _heal_party(skill: SkillData) -> void:
+	if phase == Phase.WIPED:
+		return
+	for hero: Combatant in party:
+		var was_down: bool = not hero.is_alive()
+		if was_down and not skill.revives:
+			continue
+		var before: float = hero.hp
+		hero.hp = minf(hero.max_hp, hero.hp + hero.max_hp * skill.power)
+		if was_down:
+			revived.emit(hero)
+		healed.emit(hero, roundi(hero.hp - before))
+
+
+func _gain_coins(amount: int, source: Combatant) -> void:
+	coins += amount
+	coins_gained.emit(amount, source)
+
+
+func _front_monster() -> Combatant:
+	return null if monsters.is_empty() else monsters[0]
+
+
+func _front_hero() -> Combatant:
+	for hero: Combatant in party:
+		if hero.is_alive():
+			return hero
+	return null
+
+
+func _schedule_hit(delay: float, target: Combatant, amount: float, skill: SkillData) -> void:
+	var hit := PendingHit.new()
+	hit.left = delay
+	hit.target = target
+	hit.amount = amount
+	hit.skill = skill
+	_pending.append(hit)
+
+
+func _tick_pending(delta: float) -> void:
+	for hit: PendingHit in _pending.duplicate():
+		hit.left -= delta
+		# 앞선 타격으로 웨이브가 끝나면 남은 타격은 비워진다.
+		if hit.left > 0.0 or not _pending.has(hit):
+			continue
+		_pending.erase(hit)
+		_land_hit(hit)
+
+
+func _land_hit(hit: PendingHit) -> void:
+	var target: Combatant = hit.target
+	# 연타 도중 대상이 쓰러지면 남은 타격은 다음 적에게 넘어간다.
+	if not target.is_alive() and hit.skill != null and hit.skill.hits > 1:
+		var next: Array[Combatant] = targets_for(hit.skill.target)
+		if not next.is_empty():
+			target = next[0]
+	_damage(target, hit.amount, hit.skill != null)

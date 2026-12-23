@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://core/character_data.gd" id="1_7b3ei"]
+[ext_resource type="Texture2D" path="res://assets/images/characters/hero.svg" id="2_83mxy"]
+
+[resource]
+script = ExtResource("1_7b3ei")
+symbol_id = &"sword"
+max_hp = 500.0
+attack = 20.0
+attack_range = 260.0
+position_x = 610.0
+id = &"hero"
+display_name = "용사"
+texture = ExtResource("2_83mxy")
+color = Color(0.8784314, 0.32156864, 0.3019608, 1)
+visual_scale = 0.625

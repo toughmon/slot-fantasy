@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SlotTable" format=3]
+
+[ext_resource type="Script" path="res://core/slot_table.gd" id="1_fssyn"]
+[ext_resource type="Script" path="res://core/symbol_data.gd" id="2_aesf6"]
+[ext_resource type="Resource" path="res://data/symbols/sword.tres" id="3_r1aqm"]
+[ext_resource type="Resource" path="res://data/symbols/staff.tres" id="4_ckwsm"]
+[ext_resource type="Resource" path="res://data/symbols/bow.tres" id="5_kqyyh"]
+[ext_resource type="Resource" path="res://data/symbols/potion.tres" id="6_vv5ga"]
+[ext_resource type="Resource" path="res://data/symbols/coin.tres" id="7_5oeqm"]
+[ext_resource type="Resource" path="res://data/symbols/chest.tres" id="8_871ox"]
+
+[resource]
+script = ExtResource("1_fssyn")
+symbols = Array[ExtResource("2_aesf6")]([ExtResource("3_r1aqm"), ExtResource("4_ckwsm"), ExtResource("5_kqyyh"), ExtResource("6_vv5ga"), ExtResource("7_5oeqm"), ExtResource("8_871ox")])

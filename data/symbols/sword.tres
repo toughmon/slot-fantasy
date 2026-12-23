@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="SymbolData" format=3]
+
+[ext_resource type="Script" path="res://core/skill_data.gd" id="1_q8plb"]
+[ext_resource type="Script" path="res://core/symbol_data.gd" id="2_work3"]
+[ext_resource type="Texture2D" path="res://assets/images/symbols/sword.svg" id="3_yl7gu"]
+
+[sub_resource type="Resource" id="Resource_gp448"]
+script = ExtResource("1_q8plb")
+display_name = "강타"
+power = 6.0
+impact_delay = 0.18
+visual = &"slash"
+
+[sub_resource type="Resource" id="Resource_r8naq"]
+script = ExtResource("1_q8plb")
+display_name = "회전 베기"
+target = 2
+power = 20.0
+impact_delay = 0.3
+guard_time = 5.0
+guard_reduction = 0.5
+visual = &"whirl"
+
+[resource]
+script = ExtResource("2_work3")
+id = &"sword"
+texture = ExtResource("3_yl7gu")
+color = Color(0.8784314, 0.32156864, 0.3019608, 1)
+pair_chance = 8.0
+triple_chance = 4.0
+pair_skill = SubResource("Resource_gp448")
+triple_skill = SubResource("Resource_r8naq")

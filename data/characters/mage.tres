@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/images/effects/bolt.svg" id="1_qq8wa"]
+[ext_resource type="Script" path="res://core/character_data.gd" id="2_xh7cf"]
+[ext_resource type="Texture2D" path="res://assets/images/characters/mage.svg" id="3_5n6ce"]
+
+[resource]
+script = ExtResource("2_xh7cf")
+symbol_id = &"staff"
+max_hp = 250.0
+attack = 35.0
+attack_interval = 2.0
+attack_range = 1200.0
+projectile = ExtResource("1_qq8wa")
+projectile_speed = 1500.0
+position_x = 270.0
+id = &"mage"
+display_name = "마법사"
+texture = ExtResource("3_5n6ce")
+color = Color(0.54509807, 0.36078432, 0.9647059, 1)
+visual_scale = 0.625

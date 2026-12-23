@@ -1,0 +1,198 @@
+extends Node2D
+## 메인 전투 화면. 규칙(core)의 신호를 받아 각 화면 요소에 전달한다.
+
+const UNIT_VIEW: PackedScene = preload("res://scenes/battle/unit_view.tscn")
+const CREAM := Color("fff4dc")
+const GOLD := Color("f2b84b")
+const HEAL_GREEN := Color("8df0bb")
+const HURT_RED := Color("ff8f88")
+## 1보다 큰 값으로 맞은 순간 그림을 밝게 한다.
+const HIT_FLASH := Color(1.7, 1.7, 1.7)
+## 발이 닿는 높이 (화면 높이 대비)
+const GROUND_RATIO: float = 920.0 / 1080.0
+const SLOT_Y: float = 250.0
+
+@export var game_data: GameData
+
+var session: GameSession
+
+var _views: Dictionary[Combatant, UnitView] = {}
+var _shake: float = 0.0
+
+@onready var _background: ScrollingBackground = $World/Background
+@onready var _world: Node2D = $World
+@onready var _units: Node2D = $World/Units
+@onready var _effects: BattleEffects = $Effects
+@onready var _slot: SlotView = $Slot
+@onready var _hud: Hud = $Hud
+
+
+func _ready() -> void:
+	session = GameSession.new(game_data)
+	var battle: BattleState = session.battle
+	battle.monster_spawned.connect(_add_unit)
+	battle.attack_started.connect(_on_attack_started)
+	battle.skill_cast.connect(_on_skill_cast)
+	battle.damaged.connect(_on_damaged)
+	battle.healed.connect(_on_healed)
+	battle.died.connect(_on_died)
+	battle.revived.connect(func(unit: Combatant) -> void: _views[unit].set_down(false))
+	battle.coins_gained.connect(_on_coins_gained)
+	battle.stones_gained.connect(_on_stones_gained)
+	battle.stage_changed.connect(_on_stage_changed)
+	battle.party_wiped.connect(func() -> void:
+		_effects.banner(_center(), "전멸! 이전 스테이지로 돌아갑니다", HURT_RED))
+	session.slot.effect_triggered.connect(_on_slot_effect)
+	_hud.unfinished_pressed.connect(func() -> void: _effects.banner(_center(), "준비 중입니다", CREAM))
+	_slot.symbol_launched.connect(_on_symbol_launched)
+
+	# 뒤에 선 캐릭터부터 그려 앞사람이 위에 오게 한다.
+	for i: int in range(battle.party.size() - 1, -1, -1):
+		_add_unit(battle.party[i])
+	_slot.setup(session.slot)
+	_hud.show_stage(game_data.chapter_name, battle.stage)
+	get_viewport().size_changed.connect(_layout)
+	_layout()
+
+
+func _process(delta: float) -> void:
+	var battle: BattleState = session.battle
+	session.tick(delta)
+	var scrolling: bool = battle.is_scrolling()
+	if scrolling:
+		_background.scroll(BattleState.SCROLL_SPEED * delta)
+	for unit: Combatant in _views:
+		_views[unit].running = scrolling if unit.is_hero else not unit.arrived
+		_views[unit].guarded = unit.is_hero and battle.guard_left > 0.0
+	_hud.show_progress(battle.progress(), battle.wave, game_data.waves_per_stage)
+	_shake = move_toward(_shake, 0.0, 60.0 * delta)
+	_world.position = Vector2(randf_range(-_shake, _shake), randf_range(-_shake, _shake))
+
+
+## 개발용: 숫자 1~6은 해당 그림 3개 일치, Shift와 함께 누르면 2개 일치.
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if not OS.is_debug_build() or not key.pressed or key.echo:
+		return
+	var index: int = key.physical_keycode - KEY_1
+	if index >= 0 and index < game_data.slot_table.symbols.size():
+		session.slot.force(game_data.slot_table.symbols[index], 2 if key.shift_pressed else 3)
+
+
+func _layout() -> void:
+	var view_size: Vector2 = get_viewport_rect().size
+	_background.fit(view_size)
+	_units.position.y = view_size.y * GROUND_RATIO
+	_slot.position = Vector2(view_size.x / 2.0, SLOT_Y)
+	session.battle.spawn_x = maxf(2050.0, view_size.x + 130.0)
+
+
+func _add_unit(unit: Combatant) -> void:
+	var view: UnitView = UNIT_VIEW.instantiate()
+	_units.add_child(view)
+	view.setup(unit)
+	_views[unit] = view
+
+
+func _on_attack_started(attacker: Combatant, target: Combatant, travel_time: float) -> void:
+	var from: UnitView = _views[attacker]
+	var to: UnitView = _views[target]
+	var character := attacker.data as CharacterData
+	if character == null:
+		from.lunge(-46.0)
+	elif character.projectile != null:
+		from.lunge(-12.0)
+		_effects.projectile(character.projectile, from.body_position(), to.body_position(), travel_time)
+	else:
+		from.lunge(60.0)
+		_effects.slash(to.body_position() + Vector2(-20, 0), 0.5)
+
+
+func _on_skill_cast(caster: Combatant, skill: SkillData, targets: Array[Combatant]) -> void:
+	var view: UnitView = _views[caster]
+	view.jump()
+	_effects.banner(view.top_position(), skill.display_name + "!", caster.data.color.lerp(CREAM, 0.45))
+	var points: Array[Vector2] = []
+	for target: Combatant in targets:
+		points.append(_views[target].body_position())
+	_effects.play_skill(skill, view.body_position(), points)
+	if skill.target in [SkillData.Target.ALL, SkillData.Target.NEAR]:
+		get_tree().create_timer(skill.impact_delay).timeout.connect(func() -> void: _shake = 18.0)
+
+
+func _on_damaged(target: Combatant, amount: int, from_skill: bool) -> void:
+	var view: UnitView = _views[target]
+	if target.is_hero:
+		view.flash(HURT_RED)
+		_effects.number(view.body_position(), str(amount), HURT_RED, 26)
+	else:
+		view.flash(HIT_FLASH)
+		_effects.number(view.body_position(), Hud.with_commas(amount), GOLD if from_skill else CREAM, 46 if from_skill else 28)
+
+
+func _on_healed(target: Combatant, amount: int) -> void:
+	_views[target].flash(HEAL_GREEN)
+	if amount == 0:
+		return
+	_effects.number(_views[target].body_position(), "+%d" % amount, HEAL_GREEN, 36)
+
+
+func _on_died(unit: Combatant) -> void:
+	if unit.is_hero:
+		_views[unit].set_down(true)
+		return
+	_views[unit].vanish()
+	_views.erase(unit)
+
+
+func _on_coins_gained(_amount: int, source: Combatant) -> void:
+	_hud.set_coins(session.battle.coins)
+	if source != null:
+		var from := Vector2(source.x, _units.global_position.y - 60.0)
+		_effects.fly(game_data.slot_table.find(&"coin").texture, from, _hud.coin_position(), 0.55, 0.16, 0.12)
+
+
+func _on_stones_gained(_amount: int) -> void:
+	_hud.set_stones(session.battle.stones)
+
+
+func _on_stage_changed(stage: int) -> void:
+	# 전멸로 돌아가면 남은 몬스터가 있으므로 화면에서도 치운다.
+	for unit: Combatant in _views.keys():
+		if not unit.is_hero:
+			_views[unit].vanish()
+			_views.erase(unit)
+	_hud.show_stage(game_data.chapter_name, stage)
+
+
+func _on_symbol_launched(symbol: SymbolData, from: Vector2, time: float) -> void:
+	var skill: SkillData = symbol.triple_skill
+	var target: Vector2
+	match skill.kind:
+		SkillData.Kind.COINS:
+			target = _hud.coin_position()
+		SkillData.Kind.STONES:
+			target = _hud.stone_position()
+		SkillData.Kind.HEAL:
+			target = _views[session.battle.party[1]].body_position()
+		_:
+			target = _views[session.battle.hero_for_symbol(symbol.id)].body_position()
+	_effects.fly(symbol.texture, from, target, time, 0.6, 0.22)
+
+
+## 스킬은 시전할 때 이름이 나오므로 보상과 회복만 여기서 알린다.
+func _on_slot_effect(result: SlotResult) -> void:
+	var skill: SkillData = result.symbol.skill_for(result.match_count)
+	var text: String = skill.display_name
+	match skill.kind:
+		SkillData.Kind.DAMAGE:
+			return
+		SkillData.Kind.COINS:
+			text = "코인 +%s" % Hud.with_commas(roundi(game_data.coins_at(session.battle.stage) * skill.power))
+		SkillData.Kind.STONES:
+			text = "강화석 +%d" % roundi(skill.power)
+	_effects.banner(_slot.position + Vector2(0, 190), text, result.symbol.color.lerp(CREAM, 0.45))
+
+
+func _center() -> Vector2:
+	return get_viewport_rect().size * Vector2(0.5, 0.45)

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="GameData" format=3]
+
+[ext_resource type="Script" path="res://core/monster_data.gd" id="1_pftn3"]
+[ext_resource type="Resource" path="res://data/monsters/slime.tres" id="2_7lvw4"]
+[ext_resource type="Resource" path="res://data/monsters/goblin.tres" id="3_2ewf2"]
+[ext_resource type="Script" path="res://core/character_data.gd" id="4_vy2p8"]
+[ext_resource type="Resource" path="res://data/characters/hero.tres" id="5_1diyi"]
+[ext_resource type="Resource" path="res://data/characters/archer.tres" id="6_cog1c"]
+[ext_resource type="Resource" path="res://data/characters/mage.tres" id="7_d15be"]
+[ext_resource type="Script" path="res://core/game_data.gd" id="8_c7j1l"]
+[ext_resource type="Resource" path="res://data/slot_table.tres" id="9_ux8ld"]
+
+[resource]
+script = ExtResource("8_c7j1l")
+party = Array[ExtResource("4_vy2p8")]([ExtResource("5_1diyi"), ExtResource("6_cog1c"), ExtResource("7_d15be")])
+monsters = Array[ExtResource("1_pftn3")]([ExtResource("2_7lvw4"), ExtResource("3_2ewf2")])
+slot_table = ExtResource("9_ux8ld")
+chapter_name = "속삭이는 숲"

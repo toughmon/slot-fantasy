@@ -1,0 +1,9 @@
+# Godot
+.godot/
+/android/
+
+# 내보내기 결과물
+/build/
+
+# macOS
+.DS_Store

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="MonsterData" format=3]
+
+[ext_resource type="Script" path="res://core/monster_data.gd" id="1_mqc2j"]
+[ext_resource type="Texture2D" path="res://assets/images/monsters/goblin.svg" id="2_03unl"]
+
+[resource]
+script = ExtResource("1_mqc2j")
+speed = 120.0
+first_stage = 3
+id = &"goblin"
+display_name = "고블린"
+texture = ExtResource("2_03unl")
+color = Color(0.8784314, 0.32156864, 0.3019608, 1)
+visual_scale = 0.6
